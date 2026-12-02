@@ -14,7 +14,6 @@ jobs:
     - name: Checkout neogen
       uses: actions/checkout@v4
       with:
-        repository: danymat/neogen
         path: neogen
 
     - name: Setup Neovim
@@ -26,7 +25,7 @@ jobs:
     - name: Compile Needed Parsers
       working-directory: ./neogen
       run: |
-        nvim -u tests/minimal_init.lua --headless -c "TSInstallSync python lua julia java" -c "q"
+        nvim -u tests/minimal_init.lua --headless -c "TSInstallSync python lua julia java php" -c "q"
 
     - name: Run tests
       working-directory: ./neogen

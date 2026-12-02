@@ -1,19 +1,31 @@
+local cache = vim.fn.stdpath("cache")
 local plugins = {
-    ["https://github.com/nvim-treesitter/nvim-treesitter"] = os.getenv("NVIM_TREESITTER_DIRECTORY")
-        or "/tmp/nvim_treesitter",
-    ["https://github.com/nvim-lua/plenary.nvim"] = os.getenv("PLENARY_DIRECTORY") or "/tmp/plenary.nvim",
+    {
+        url = "https://github.com/nvim-treesitter/nvim-treesitter",
+        directory = os.getenv("NVIM_TREESITTER_DIRECTORY") or cache .. "/neogen/nvim-treesitter-v0.10.0",
+        -- TSInstallSync and the parser lockfile belong to the legacy API.
+        revision = "v0.10.0",
+    },
+    {
+        url = "https://github.com/nvim-lua/plenary.nvim",
+        directory = os.getenv("PLENARY_DIRECTORY") or cache .. "/neogen/plenary.nvim",
+        revision = "v0.1.4",
+    },
 }
 
 local tests_directory = vim.fn.fnamemodify(vim.fn.expand("<sfile>"), ":h")
 local plugin_root = vim.fn.fnamemodify(tests_directory, ":h")
 vim.opt.runtimepath:append(plugin_root)
 
-for url, directory in pairs(plugins) do
-    if vim.fn.isdirectory(directory) == 0 then
-        vim.fn.system({ "git", "clone", url, directory })
+for _, plugin in ipairs(plugins) do
+    if vim.fn.isdirectory(plugin.directory) == 0 then
+        vim.fn.mkdir(vim.fn.fnamemodify(plugin.directory, ":h"), "p")
+        local output = vim.fn.system({
+            "git", "clone", "--depth", "1", "--branch", plugin.revision, plugin.url, plugin.directory,
+        })
+        assert(vim.v.shell_error == 0, output)
     end
-
-    vim.opt.runtimepath:append(directory)
+    vim.opt.runtimepath:append(plugin.directory)
 end
 
 vim.cmd("runtime plugin/plenary.vim")

@@ -1,28 +1,36 @@
-name: Generates Neogen tag
+name: Generate Neogen tag
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+    paths: [lua/neogen/init.lua]
 
 jobs:
   gen_tag:
-    strategy:
-      fail-fast: false
-      matrix:
-        version:
-          - nightly
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect version change
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git rev-parse --verify -q "$BEFORE^{commit}" >/dev/null &&
+             git diff --quiet -G '^neogen\.version =' "$BEFORE" HEAD -- lua/neogen/init.lua; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install Neovim
+        if: steps.version.outputs.changed == 'true'
         uses: rhysd/action-setup-vim@v1
-        id: neovim
         with:
           neovim: true
-          version: ${{ matrix.version }}
-      - uses: actions/checkout@v1 # related: actions/checkout#290
-      - name: Run tag_gen
+          version: v0.10.4
+      - name: Publish version tag to this repository
+        if: steps.version.outputs.changed == 'true'
         run: make tag
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

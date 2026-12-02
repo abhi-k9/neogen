@@ -1,1 +1,2 @@
-print(require("neogen").version)
+vim.opt.runtimepath:prepend(".")
+io.write(require("neogen").version)
