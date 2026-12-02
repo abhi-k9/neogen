@@ -31,37 +31,16 @@ local neogen_template = {
 ---@field position "'after'"|"'before'" Place the annotation relative to position with `child_name` or `fallback`
 ---@field disabled? table Disable custom placement for provided types
 ---
---- For example, to customize the placement for a python annotation, we can use `append`, like so:
----
+--- For example, Python uses the start of the definition's body for docstrings.
+--- A position callback returns the zero-based insertion row and indentation column.
 --- >
----  python = {
----      template = {
----          append = {
----              child_name = "comment", fallback = "block", position = "after"
----          }
----      }
----  }
+---  position = function(node, kind)
+---      if kind == "func" or kind == "class" then
+---          local body = node:field("body")[1]
+---          if body then return body:start() end
+---      end
+---  end
 --- <
----
---- Here, we instruct the generator to place the annotation "after" the "comment" (if not found: "block") node
----
---- Results in:
----
---- >
----  def test():
----      """ """
----      pass
---- <
----
---- Or:
----
---- >
----  def test():
----      # This is a comment
----      """ """
----      pass
---- <
--- TODO: Add section to tell about annotation convention
 
 --- Updates a template configuration
 ---@signature <template_obj>:config(tbl)
@@ -95,6 +74,10 @@ end
 ---@tag neogen-template-api.add_default_annotation()
 ---@private
 neogen_template.add_default_annotation = function(self, name)
+    -- Start a separate configuration when a language extends the shared defaults.
+    if self == neogen_template then
+        self = self:config({})
+    end
     self.annotation_convention = name
     self = self:add_annotation(name)
     return self

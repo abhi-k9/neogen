@@ -9,6 +9,26 @@ local function make_google_docstrings(source)
 end
 
 describe("python: google_docstrings", function()
+    it("places a class docstring below a commented header and lists each attribute once", function()
+        local source = [[|cursor|class Foo:  # noqa: D101
+    app: int
+    def __init__(self):
+        self.app = 1
+        self.other = None
+    def update(self):
+        self.app = 2]]
+        local result = make_google_docstrings(source)
+        local expected = [[class Foo:  # noqa: D101
+    """[TODO:description]
+
+    Attributes:
+        app: [TODO:attribute]
+        other: [TODO:attribute]
+    """
+    app: int]]
+        assert.equal(expected, result:sub(1, #expected))
+    end)
+
     describe("func", function()
         it("works with an empty function", function()
             local source = [[
@@ -636,39 +656,38 @@ describe("python: google_docstrings", function()
             assert.equal(expected, result)
         end)
 
-        -- TODO: This test is broken. Needs fixing
-        -- it("works with an inline comment", function()
-        --     local source = [[
-        --     def flags(self, index):|cursor|  # pylint: disable=unused-argument
-        --         return (
-        --             QtCore.Qt.ItemIsEnabled
-        --             | QtCore.Qt.ItemIsSelectable
-        --             | QtCore.Qt.ItemIsUserCheckable
-        --         )
-        --     ]]
-        --
-        --     local expected = [[
-        --     def flags(self, index):  # pylint: disable=unused-argument
-        --         """[TODO:description]
-        --
-        --         Args:
-        --             self ([TODO:parameter]): [TODO:description]
-        --             index ([TODO:parameter]): [TODO:description]
-        --
-        --         Returns:
-        --             [TODO:return]
-        --         """
-        --         return (
-        --             QtCore.Qt.ItemIsEnabled
-        --             | QtCore.Qt.ItemIsSelectable
-        --             | QtCore.Qt.ItemIsUserCheckable
-        --         )
-        --     ]]
-        --
-        --     local result = _make_python_docstring(source)
-        --
-        --     assert.equal(expected, result)
-        -- end)
+        it("works with an inline comment", function()
+            local source = [[
+            def flags(self, index):|cursor|  # pylint: disable=unused-argument
+                return (
+                    QtCore.Qt.ItemIsEnabled
+                    | QtCore.Qt.ItemIsSelectable
+                    | QtCore.Qt.ItemIsUserCheckable
+                )
+            ]]
+
+            local expected = [[
+            def flags(self, index):  # pylint: disable=unused-argument
+                """[TODO:description]
+
+                Args:
+                    self ([TODO:parameter]): [TODO:description]
+                    index ([TODO:parameter]): [TODO:description]
+
+                Returns:
+                    [TODO:return]
+                """
+                return (
+                    QtCore.Qt.ItemIsEnabled
+                    | QtCore.Qt.ItemIsSelectable
+                    | QtCore.Qt.ItemIsUserCheckable
+                )
+            ]]
+
+            local result = make_google_docstrings(source)
+
+            assert.equal(expected, result)
+        end)
 
         it("works with no arguments", function()
             local source = [[

@@ -17,6 +17,7 @@
 - [Configuration](#configuration)
 - [Supported Languages](#supported-languages)
 - [Adding Languages](#adding-languages)
+- [Tests](#tests)
 - [GIFS](#gifs)
 - [Credits](#credits)
 - [Support](#support)
@@ -32,119 +33,68 @@
 
 ## Requirements
 
-Have Tree-sitter parsers installed on your system. For more information, check out the [:treesitter-parsers](https://neovim.io/doc/user/treesitter.html#treesitter-parsers) neovim help page.
+Use Neovim 0.10 or later. Install the Tree-sitter parser for each language you want to annotate. Run `:InspectTree` in a source buffer to check the active parser.
 
 ## Installation
 
-Use your favorite package manager to install Neogen, e.g:
+This fork is maintained at [abhi-k9/neogen](https://github.com/abhi-k9/neogen). It was forked from [danymat/neogen](https://github.com/danymat/neogen).
 
-###  Lazy
+### lazy.nvim
 
 ```lua
-{ 
-    "danymat/neogen", 
-    config = true,
-    -- Uncomment next line if you want to follow only stable versions
-    -- version = "*" 
-}
+{ "abhi-k9/neogen", opts = {} }
 ```
 
 ### Packer
 
 ```lua
 use {
-    "danymat/neogen",
+    "abhi-k9/neogen",
     config = function()
-        require('neogen').setup {}
+        require("neogen").setup({})
     end,
-    -- Uncomment next line if you want to follow only stable versions
-    -- tag = "*"
 }
 ```
 
 ## Usage
 
-- If you want to keep it simple, you can use the `:Neogen` command:
-
-```vim
-" will generate annotation for the function, class or other relevant type you're currently in
-:Neogen
-" or you can force a certain type of annotation with `:Neogen <TYPE>`
-" It'll find the next upper node that matches the type `TYPE`
-" E.g if you're on a method of a class and do `:Neogen class`, it'll find the class declaration and generate the annotation.
-:Neogen func|class|type|...
-```
-
-- If you like to use the lua API, I exposed a function to generate the annotations.
+Place the cursor inside a declaration and run `:Neogen`. It annotates the nearest supported syntax node. To select a particular enclosing declaration, use `:Neogen func`, `:Neogen class`, or `:Neogen type`. Use `:Neogen file` for a file header. The [language table](#supported-languages) lists the available types for each filetype.
 
 ```lua
-require('neogen').generate()
-```
-
-You can bind it to your keybind of choice, like so:
-
-```lua
-local opts = { noremap = true, silent = true }
-vim.api.nvim_set_keymap("n", "<Leader>nf", ":lua require('neogen').generate()<CR>", opts)
-```
-
-Calling the `generate` function without any parameters will try to generate annotations for the current function.
-
-You can provide some options for the generate, like so:
-
-```lua
-require('neogen').generate({
-    type = "func" -- the annotation type to generate. Currently supported: func, class, type, file
-})
-```
-
-For example, I can add an other keybind to generate class annotations:
-
-```lua
-local opts = { noremap = true, silent = true }
-vim.api.nvim_set_keymap("n", "<Leader>nc", ":lua require('neogen').generate({ type = 'class' })<CR>", opts)
+local neogen = require("neogen")
+vim.keymap.set("n", "<leader>nf", function() neogen.generate() end)
+vim.keymap.set("n", "<leader>nc", function() neogen.generate({ type = "class" }) end)
 ```
 
 ### Snippet support
 
-We added snippet support, and we provide defaults for some snippet engines.
-And this is done via the `snippet_engine` option in neogen's setup:
-
-- `snippet_engine` option will use provided engine to place the annotations:
-
-Currently supported: `luasnip`, `snippy`, `vsnip`, `nvim`, `mini`.
+Set `snippet_engine` in `setup()` to expand annotations with Neovim's built-in snippets (`"nvim"`), LuaSnip (`"luasnip"`), Snippy (`"snippy"`), vim-vsnip (`"vsnip"`), or mini.snippets (`"mini"`). Use the engine's mappings to move between placeholders.
 
 ```lua
-require('neogen').setup({ snippet_engine = "luasnip" })
+require("neogen").setup({ snippet_engine = "nvim" })
 ```
 
-That's all ! You can now use your favorite snippet engine to control the annotation, like jumping between placeholders.
-
-Or, if you want to return the snippet as a string (to integrate with other snippet engines, for example),
-you can do it by using the `return_snippet` option in the `generate` function:
-
-- `return_snippet` option will return the annotations as lsp snippets.
+To get the LSP snippet without inserting it, pass `return_snippet` to `generate()`. On success it returns a list of snippet lines and the zero-based insertion row. Join the lines if your engine expects a string.
 
 ```lua
-local snippet, row, col = require('neogen').generate({ snippet_engine = "luasnip" })
+local lines, row = require("neogen").generate({ return_snippet = true })
+if lines then
+    local snippet = table.concat(lines, "\n")
+    -- Pass snippet and row to your integration.
+end
 ```
-
-And then pass the snippet to the plugin's snippet expansion function.
 
 ### Default cycling support
 
-_Note that this part is only useful if you don't use the snippets integration._
-
-If you don't want to use a snippet engine with Neogen, you can leverage Neogen's native jumps between placeholders.
-To map some keys to the cycling feature, you can do like so:
+With the default settings, Neogen inserts jump positions and enters Insert mode. Map the jump functions to move between them.
 
 ```lua
-local opts = { noremap = true, silent = true }
-vim.api.nvim_set_keymap("i", "<C-l>", ":lua require('neogen').jump_next<CR>", opts)
-vim.api.nvim_set_keymap("i", "<C-h>", ":lua require('neogen').jump_prev<CR>", opts)
+local neogen = require("neogen")
+vim.keymap.set("i", "<C-l>", neogen.jump_next, { silent = true })
+vim.keymap.set("i", "<C-h>", neogen.jump_prev, { silent = true })
 ```
 
-Or, if you want to use a key that's already used for completion purposes, take a look at the code snippet here:
+For keys shared with completion, call `jumpable()` before consuming the key.
 
 <details>
    <summary>nvim-cmp</summary>
@@ -154,11 +104,9 @@ local cmp = require('cmp')
 local neogen = require('neogen')
 
 cmp.setup {
-    ...
 
-    -- You must set mapping if you want.
     mapping = {
-        ["<tab>"] = cmp.mapping(function(fallback)
+        ["<Tab>"] = cmp.mapping(function(fallback)
             if neogen.jumpable() then
                 neogen.jump_next()
             else
@@ -179,7 +127,6 @@ cmp.setup {
             "s",
         }),
     },
-    ...
 }
 ```
 
@@ -187,38 +134,28 @@ cmp.setup {
 
 ## Configuration
 
+Set a default convention per language in `setup()`. Set `input_after_comment = false` to leave the cursor in place when using Neogen's built-in jumps.
+
 ```lua
-require('neogen').setup {
-    enabled = true,             --if you want to disable Neogen
-    input_after_comment = true, -- (default: true) automatic jump (with insert mode) on inserted annotation
-    -- jump_map = "<C-e>"       -- (DROPPED SUPPORT, see [here](#cycle-between-annotations) !) The keymap in order to jump in the annotation fields (in insert mode)
-}
+require("neogen").setup({
+    languages = {
+        python = { template = { annotation_convention = "numpydoc" } },
+    },
+})
 ```
 
-If you're not satisfied with the default configuration for a language, you can change the defaults like this:
+To choose a convention for a single annotation, pass it to `generate()`.
 
 ```lua
-require('neogen').setup {
-    enabled = true,
-    languages = {
-        lua = {
-            template = {
-                annotation_convention = "emmylua" -- for a full list of annotation_conventions, see supported-languages below,
-                ... -- for more template configurations, see the language's configuration file in configurations/{lang}.lua
-                }
-        },
-        ...
-    }
-}
+require("neogen").generate({ annotation_convention = { python = "reST" } })
 ```
 
-For example, if you want to quickly add support for new filetypes based around existing ones, you can do like this:
+A custom filetype can reuse an existing configuration. Register its parser with Neovim if it uses a different parser name.
 
 ```lua
-require('neogen').setup({
-    languages = {
-        ['cpp.doxygen'] = require('neogen.configurations.cpp')
-    }
+vim.treesitter.language.register("cpp", "cpp.doxygen")
+require("neogen").setup({
+    languages = { ["cpp.doxygen"] = require("neogen.configurations.cpp") },
 })
 ```
 
@@ -233,7 +170,7 @@ There is a list of supported languages and fields, with their annotation style
 | cs              | [Xmldoc](https://docs.microsoft.com/fr-fr/dotnet/csharp/language-reference/xmldoc/) (`"xmldoc"`) <br> [Doxygen](https://www.doxygen.nl/manual/commands.html) (`"doxygen"`)                                                                                                       | `func`, `file`, `class`         |
 | cpp             | [Doxygen](https://www.doxygen.nl/manual/commands.html) (`"doxygen"`)                                                                                                                                                                                                             | `func`, `file`, `class`         |
 | go              | [GoDoc](https://go.dev/blog/godoc) (`"godoc"`)                                                                                                                                                                                                                                   | `func`, `type`                  |
-| java            | [Javadoc](https://docs.oracle.com/javase/1.5.0/docs/tooldocs/windows/javadoc.html#documentationcomments) (`"javadoc`)                                                                                                                                                            | `func`, `class`, `type`         |
+| java            | [Javadoc](https://docs.oracle.com/javase/1.5.0/docs/tooldocs/windows/javadoc.html#documentationcomments) (`"javadoc"`)                                                                                                                                                            | `func`, `class`, `type`         |
 | javascript      | [JSDoc](https://jsdoc.app) (`"jsdoc"`)                                                                                                                                                                                                                                           | `func`, `class`, `type`, `file` |
 | javascriptreact | [JSDoc](https://jsdoc.app) (`"jsdoc"`)                                                                                                                                                                                                                                           | `func`, `class`, `type`, `file` |
 | julia             | [Julia](https://docs.julialang.org/en/v1/manual/documentation/#Writing-Documentation) (`"julia"`)                                                                                                                                                                                                                                            | `func`, `class` |
@@ -252,14 +189,16 @@ There is a list of supported languages and fields, with their annotation style
 1. Using the defaults to generate a new language support: [Adding Languages](./docs/adding-languages.md)
 2. (advanced) Only if the defaults aren't enough, please see here: [Advanced Integration](./docs/advanced-integration.md)
 
-Tip: Take a look at this beatiful diagram, showing a representation of the codebase. You can then take a first understanding of what is under the hood. For more details, you can see `:h neogen-develop`.
-    
+See `:help neogen-develop` for the extension API.
+
 ![Visualization of this repo](./diagram.svg)
 
 ## Tests
-Run tests using this command
+
+With Git, a C compiler, Make, and Neovim on your path, run these commands from the repository root. The test init downloads Plenary and the nvim-treesitter test dependency into Neovim's cache on first use.
 
 ```sh
+nvim --headless -u tests/minimal_init.lua -c 'TSInstallSync python lua julia java php' -c 'qa!'
 make test
 ```
 
@@ -279,6 +218,4 @@ make test
 
 ## Support
 
-You like my plugin and want to express your gratitude 👼 ? You can suppport me by donating the equivalent of my morning coffee (no minimum required). I would really appreciate your support as it can motivate me to continue this journey 💝
-
-- [Donate here](https://github.com/sponsors/danymat)
+To support the original author, visit [danymat's sponsorship page](https://github.com/sponsors/danymat).

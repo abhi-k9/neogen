@@ -9,7 +9,7 @@
 --- Neogen is an extensible and extremely configurable annotation generator for your favorite languages
 ---
 --- Want to know what the supported languages are ?
---- Check out the up-to-date readme section: https://github.com/danymat/neogen#supported-languages
+--- Check out the up-to-date readme section: https://github.com/abhi-k9/neogen#supported-languages
 ---
 --- # Concept~
 ---
@@ -32,7 +32,7 @@ local notify = helpers.notify
 
 --- Module setup
 ---
----@param opts table Config table (see |neogen.configuration|)
+---@param opts table Config table (see |neogen-configuration|)
 ---
 ---@usage `require('neogen').setup({})` (replace `{}` with your `config` table)
 ---@toc_entry The setup function
@@ -76,10 +76,10 @@ end
 --- <
 ---
 --- Currently supported types are `func`, `class`, `type`, `file`.
---- Check out the up-to-date readme section: https://github.com/danymat/neogen#supported-languages
+--- Check out the up-to-date readme section: https://github.com/abhi-k9/neogen#supported-languages
 --- To know the supported types for a certain language
 ---
---- NOTE: calling `:Neogen` without any type is the same as `:Neogen func`
+--- NOTE: `:Neogen` selects the nearest supported node when no type is given.
 ---@tag neogen-usage
 ---@toc_entry Usage
 
@@ -155,12 +155,9 @@ neogen.configuration = {
 ---  - {opts.annotation_convention} `(table)` convention to use for generating annotations.
 ---    This is language specific. For example, `generate({ annotation_convention = { python = 'numpydoc' } })`
 ---    If no convention is specified for a specific language, it'll use the default annotation convention for the language.
----  - {opts.return_snippet} `boolean` if true, will return 3 values from the function call.
----  This option is useful if you want to get the snippet to use with a unsupported snippet engine
----  Below are the returned values:
----  - 1: (type: `string[]`) the resulting lsp snippet
----  - 2: (type: `number`) the `row` to insert the annotations
----  - 3: (type: `number`) the `col` to insert the annotations
+---  - {opts.return_snippet} `boolean` Return the snippet without inserting it.
+---    On success, returns the LSP snippet lines (`string[]`) and zero-based insertion row.
+---    Join the lines with a newline for engines that take a single string.
 ---@toc_entry Generate annotations
 neogen.generate = function(opts)
     if not conf or not conf.enabled then
@@ -225,9 +222,9 @@ end
 ---
 --- *   Want to add a new language?
 ---     1.  Using the defaults to generate a new language support:
----         https://github.com/danymat/neogen/blob/main/docs/adding-languages.md
+---         https://github.com/abhi-k9/neogen/blob/main/docs/adding-languages.md
 ---     2.  (advanced) Only if the defaults aren't enough, please see here:
----         https://github.com/danymat/neogen/blob/main/docs/advanced-integration.md
+---         https://github.com/abhi-k9/neogen/blob/main/docs/advanced-integration.md
 --- *   Want to contribute to an existing language?
 ---     I guess you can still read the previous links, as they have some valuable knowledge inside.
 ---     You can go and directly open/edit the configuration file relative to the language you want to contribute to.

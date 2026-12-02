@@ -38,7 +38,7 @@ local get_nearest_parent = function(node, type_name)
 end
 
 
---- Remove raise (aka throw) nodes so there is only one node per-type.
+--- Keep the first raise node for each exception type.
 ---
 ---@param nodes table<string, TSNode[]> The nodes to simplify / reduce.
 local deduplicate_throw_nodes = function(nodes)
@@ -53,8 +53,8 @@ local deduplicate_throw_nodes = function(nodes)
     for _, node in ipairs(nodes[i.Throw]) do
         local text = helpers.get_node_text(node)[1]
 
-        if not vim.tbl_contains(seen, text) then
-            table.insert(seen, text)
+        if not seen[text] then
+            seen[text] = true
             table.insert(output, node)
         end
     end
@@ -406,20 +406,27 @@ return {
 
                         -- Initialize results
                         results[i.ClassAttribute] = {}
+                        local seen = {}
+                        local function add_attribute(name)
+                            if not seen[name] then
+                                seen[name] = true
+                                table.insert(results[i.ClassAttribute], name)
+                            end
+                        end
 
                         -- Extracting left field for the ones already marked as attributes
                         if nodes[i.ClassAttribute] then
-                            for _, assignment in pairs(nodes[i.ClassAttribute]) do
+                            for _, assignment in ipairs(nodes[i.ClassAttribute]) do
                                 local left = assignment:field("left")
                                 left = left and helpers.get_node_text(left[1])[1]
-                                table.insert(results[i.ClassAttribute], left)
+                                add_attribute(left)
                             end
                         end
 
                         -- For other attributes only marked as assignments, we will check if they are not private and add them to the list
                         -- Deliberately check inside the init function for assignments to "self"
                         if nodes["assignment"] then
-                            for _, assignment in pairs(nodes["assignment"]) do
+                            for _, assignment in ipairs(nodes["assignment"]) do
                                 -- Getting left side in assignment
                                 local left = assignment:field("left")
                                 -- Checking if left side is an "attribute", which means assigning to an attribute to the function
@@ -429,7 +436,7 @@ return {
                                     left_attribute = helpers.get_node_text(left_attribute)[1]
 
                                     if not vim.startswith(left_attribute, "_") then
-                                        table.insert(results[i.ClassAttribute], left_attribute)
+                                        add_attribute(left_attribute)
                                     end
                                 end
                             end
@@ -466,22 +473,16 @@ return {
     generator = nil,
     template = template
         :config({
-            append = { position = "after", child_name = "comment", fallback = "block", disabled = { "file" } },
             position = function(node, type)
                 if type == "file" then
-                    -- Checks if the file starts with #!, that means it's a shebang line
-                    -- We will then write file annotations just after it
-                    for child in node:iter_children() do
-                        if child:type() == "comment" then
-                            local start_row = child:start()
-                            if start_row == 0 then
-                                if vim.startswith(helpers.get_node_text(node)[1], "#!") then
-                                    return 1, 0
-                                end
-                            end
-                        end
+                    local first_line = vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]
+                    return vim.startswith(first_line, "#!") and 1 or 0, 0
+                end
+                if type == "func" or type == "class" then
+                    local body = node:field("body")[1]
+                    if body then
+                        return body:start()
                     end
-                    return 0, 0
                 end
             end,
         })

@@ -74,9 +74,18 @@ return {
                         results = process_typed_parameters(nodes, results)
                         local res = extractors:extract_from_matched(nodes)
 
-                        local signature = res.name[1]
-                        if res.type_params then
-                            signature = signature .. "{" .. table.concat(res.type_params, ", ") .. "}"
+                        local head = nodes_utils:matching_child_nodes(node, "type_head")[1]
+                        local signature
+                        if head then
+                            signature = vim.treesitter.get_node_text(head, 0):gsub("%s*\n%s*", " ")
+                        elseif res.name then
+                            -- Older parsers expose the identifier and type parameters directly.
+                            signature = res.name[1]
+                            if res.type_params then
+                                signature = signature .. "{" .. table.concat(res.type_params, ", ") .. "}"
+                            end
+                        else
+                            return {}
                         end
 
                         results.signature = { signature }

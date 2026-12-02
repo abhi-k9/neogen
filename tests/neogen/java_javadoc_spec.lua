@@ -1,16 +1,16 @@
---- Test cases for emmylua
+--- Test cases for Javadoc
 ---
---- @module 'tests.neogen.lua_spec'
+--- @module 'tests.neogen.java_javadoc_spec'
 
 local specs = require('tests.utils.specs')
 
-local function make_emmylua(source, type)
+local function make_javadoc(source, type)
     return specs.make_docstring(source, 'java', { type = type, annotation_convention = { java = 'javadoc' } })
 end
 
 describe("java: javadoc", function()
     describe("class", function()
-        it("works with an basic interface", function()
+        it("works with a basic interface", function()
             local source = [[
         public interface Entity {
             @NonNull UUID getId();|cursor|
@@ -25,9 +25,9 @@ describe("java: javadoc", function()
         public interface Entity {
             @NonNull UUID getId();
         }
-    ]]
+        ]]
 
-            local result = make_emmylua(source, "class")
+            local result = make_javadoc(source, "class")
 
             assert.equal(expected, result)
         end)

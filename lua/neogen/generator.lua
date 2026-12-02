@@ -95,14 +95,13 @@ local function get_parent_node(filetype, node_type, language)
 end
 
 --- Generates the prefix according to `template` options.
---- Prefix is generated with an offset (currently spaces) repetition of `n` times.
---- If `template.use_default_comment` is not set to false, the `commentstring` is added
----@param template table
----@param commentstring string
----@param n integer
----@return string
-local function prefix_generator(template, commentstring, n)
-    local prefix = (vim.bo.expandtab and " " or "\t"):rep(n)
+--- Preserve the indentation up to the target node's byte column.
+local function prefix_generator(template, commentstring, row, col)
+    local line = vim.api.nvim_buf_get_lines(0, row, row + 1, false)[1] or ""
+    local prefix = line:sub(1, col):gsub("[^ \t]", " ")
+    if #prefix < col then
+        prefix = prefix .. (" "):rep(col - #prefix)
+    end
 
     -- Do not append the comment string if not wanted
     if template.use_default_comment ~= false then
@@ -162,7 +161,7 @@ local function generate_content(parent, data, template, required_type, annotatio
 
     local result = {}
     local default_text = {}
-    local prefix = prefix_generator(template, commentstring, col)
+    local prefix = prefix_generator(template, commentstring, row, col)
 
     local n = 0
 
@@ -323,7 +322,7 @@ return setmetatable({}, {
         if snippet_engine then
             -- User want to use a snippet engine instead of native handling
             local engines = snippet.engines
-            if not vim.tbl_contains(vim.tbl_keys(engines), snippet_engine) then
+            if not engines[snippet_engine] then
                 notify(string.format("Snippet engine '%s' not supported", snippet_engine), vim.log.levels.ERROR)
                 return
             end
@@ -348,7 +347,7 @@ return setmetatable({}, {
             vim.cmd("startinsert")
             mark:jump()
             -- Add range mark after first jump
-            mark:add_range_mark({ row, 0, row + #template_content, 1 })
+            mark:add_range_mark({ row, 0, row + #content - 1, #content[#content] })
         end
     end,
 })

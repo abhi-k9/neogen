@@ -33,44 +33,48 @@ local conf = require("neogen.config").get()
 ---
 --- Those functions have this signature:
 --- `snippet_engine_name = function (snip, pos)` where
---- - `snip` is a lsp styled snippet (in table format)
+--- - `snip` is a list of LSP snippet lines
 --- - `pos` is a { row , col } table for placing the snippet
 ---@tag neogen-snippet-integration
 ---@toc_entry Use popular snippet engines
 local snippet = {}
 snippet.engines = {}
 
---- Converts a template to a lsp-compatible snippet
----@param template string[] the generated annotations to parse
----@param marks table generated marks for the annotations
----@param pos table a tuple of row,col
----@return table resulting snippet lines
+local function escape_text(text)
+    return (text:gsub("[$}\\]", "\\%0"))
+end
+
+--- Insert tabstops at byte offsets in the unescaped template lines.
+---@param template string[]
+---@param marks table[] marks in row and column order
+---@param pos table insertion position (zero-based row, column)
+---@return string[] LSP snippet lines
 ---@private
 snippet.to_snippet = function(template, marks, pos)
-    local offset, ph = {}, {}
-
-    -- Escape $ for template before creating the snippet so that text with $ (such as parameters in php)
-    -- are not interpreted as snippet
-    for i, str in ipairs(template) do
-        template[i] = str:gsub("%$", "\\$") -- Escape $
-    end
-
-    for i, m in ipairs(marks) do
-        local r, col = m.row - pos[1] + 1, m.col
-        ph[i] = (m.text and conf.enable_placeholders) and string.format("${%d:%s}", i, m.text) or "$" .. i
-        if offset[r] then
-            offset[r] = offset[r] + ph[i - 1]:len() + 1
-        else
-            offset[r] = 0
+    local lines = {}
+    local index = 1
+    for r, line in ipairs(template) do
+        local parts = {}
+        local start = 1
+        while marks[index] and marks[index].row == pos[1] + r - 1 do
+            local mark = marks[index]
+            table.insert(parts, escape_text(line:sub(start, mark.col)))
+            if mark.text and conf.enable_placeholders then
+                table.insert(parts, ("${%d:%s}"):format(index, escape_text(mark.text)))
+            else
+                table.insert(parts, "$" .. index)
+            end
+            start = mark.col + 1
+            index = index + 1
         end
-        local pre = template[r]:sub(1, col + offset[r])
-        template[r] = pre .. ph[i] .. template[r]:sub(col + 1 + offset[r])
+        table.insert(parts, escape_text(line:sub(start)))
+        lines[r] = table.concat(parts)
     end
-    return template
+    return lines
 end
 
 --- Expand snippet for luasnip engine
----@param snip string the snippet to expand
+---@param snip string[] LSP snippet lines to expand
 ---@param pos table a tuple of row, col
 ---@private
 snippet.engines.luasnip = function(snip, pos)
@@ -107,7 +111,7 @@ snippet.engines.luasnip = function(snip, pos)
 end
 
 --- Expand snippet for snippy engine
----@param snip string the snippet to expand
+---@param snip string[] LSP snippet lines to expand
 ---@param pos table a tuple of row, col
 ---@private
 snippet.engines.snippy = function(snip, pos)
@@ -123,7 +127,7 @@ snippet.engines.snippy = function(snip, pos)
 end
 
 --- Expand snippet for vsnip engine
----@param snip string the snippet to expand
+---@param snip string[] LSP snippet lines to expand
 ---@param pos table a tuple of row, col
 ---@private
 snippet.engines.vsnip = function(snip, pos)
@@ -140,7 +144,7 @@ snippet.engines.vsnip = function(snip, pos)
 end
 
 --- Expand snippet for vim.snippet engine
----@param snip string the snippet to expand
+---@param snip string[] LSP snippet lines to expand
 ---@param pos table a tuple of row, col
 ---@private
 snippet.engines.nvim = function(snip, pos)
@@ -152,7 +156,7 @@ snippet.engines.nvim = function(snip, pos)
 end
 
 --- Expand snippet for mini.snippets engine
----@param snip string the snippet to expand
+---@param snip string[] LSP snippet lines to expand
 ---@param pos table a tuple of row, col
 ---@private
 snippet.engines.mini = function(snip, pos)
