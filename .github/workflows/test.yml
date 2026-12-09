@@ -39,7 +39,7 @@ jobs:
       working-directory: ./neogen
       run: |
         nvim --headless --noplugin -u tests/minimal_init.lua -c "lua print('cache:', vim.fn.stdpath('cache'), 'parser directory:', require('nvim-treesitter.configs').get_parser_install_dir(), 'java lookup:', vim.inspect(vim.api.nvim_get_runtime_file('parser/java.*', true)))" -c "qa!"
-        Get-ChildItem -Path "$env:LOCALAPPDATA/nvim*" -Filter '*.so' -Recurse | Select-Object -ExpandProperty FullName
+        Get-ChildItem -Path "$env:LOCALAPPDATA/nvim*", "$env:TEMP/nvim*", "$env:GITHUB_WORKSPACE/neogen" -Recurse -Include '*.so', '*.revision' | Select-Object -ExpandProperty FullName
 
     - name: Run tests
       working-directory: ./neogen

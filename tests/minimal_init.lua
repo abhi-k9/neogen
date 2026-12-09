@@ -35,7 +35,7 @@ require("plenary.busted")
 
 -- The installer and Plenary child processes must agree on the parser runtime
 -- directory. Forward slashes also work in Windows runtimepath lookups.
-local parser_root = vim.fs.normalize(cache .. "/neogen/parsers-v0.10.0")
+local parser_root = vim.fs.normalize(vim.fn.stdpath("data") .. "/neogen/parsers-v0.10.0")
 vim.opt.runtimepath:prepend(parser_root)
 require("nvim-treesitter.configs").setup({ parser_install_dir = parser_root })
 vim.cmd("runtime plugin/nvim-treesitter.lua")
