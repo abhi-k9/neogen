@@ -12,6 +12,7 @@ return {
 
     { nil, '"""$1' },
     { i.HasParameter, "", { type = { "func" } } },
+    -- HasParameter controls the heading. The rows below handle plain, typed and variadic names.
     { i.HasParameter, "Args:", { type = { "func" } } },
     { i.Parameter, "    %s ($1): $1", { type = { "func" } } },
     { { i.Parameter, i.Type }, "    %s: $1", { required = i.Tparam, type = { "func" } } },

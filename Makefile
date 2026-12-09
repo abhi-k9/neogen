@@ -9,6 +9,8 @@ documentation:
 tag:
 	./scripts/generate_tag.sh
 
+# Plenary starts a Neovim process per spec file. Pass the test init to the
+# parent and each child so they load the same checkout and parser dependencies.
 test:
 	@nvim \
 		--headless \

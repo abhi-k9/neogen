@@ -1,6 +1,4 @@
---- Test cases for emmylua
----
---- @module 'tests.neogen.lua_spec'
+-- This minimal fixture exercises the empty-data fallback in the EmmyLua template.
 
 local specs = require('tests.utils.specs')
 

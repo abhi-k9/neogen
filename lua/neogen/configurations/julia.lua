@@ -8,10 +8,10 @@ local parent = {
     class = { "struct_definition" },
 }
 
---- Extract data for typed parameters
----@param nodes
----@param results
----@return
+--- Keep each name and type together for the template row that renders x::T.
+---@param nodes table<string, TSNode[]> Matched fields or function arguments.
+---@param results table Extraction results to extend.
+---@return table results
 local function process_typed_parameters(nodes, results)
     if nodes["typed_expression"] then
         results["typed_parameters"] = {}

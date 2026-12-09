@@ -1,13 +1,11 @@
---- A file to make dealing with text in Lua a little easier.
----
---- @module 'tests.textmate'
+-- Decode inline cursor markers in source fixtures before loading the scratch buffer.
 
 local _CURSOR_MARKER = "|cursor|"
 
 local M = {}
 
 ---@class Cursor
----    A fake position in-space where a user's cursor is meant to be.
+---    A fixture position passed to nvim_win_set_cursor by the test helper.
 ---@field [1] number
 ---    A 1-or-more value indicating the buffer line value.
 ---@field [2] number
@@ -15,9 +13,8 @@ local M = {}
 
 --- Find all lines marked with `"|cursor|"` and return their row / column positions.
 ---
----@param source string Pseudo-Python source-code to call. It contains `"|cursor|"` which is the expected user position.
----@return Cursor[] # The row and column cursor position in `source`.
----@return string # The same source code but with `"|cursor|"` stripped out.
+---@param source string Fixture text containing literal |cursor| markers.
+---@return table # A pair containing the cursor list and the source with markers removed.
 function M.extract_cursors(source)
   local index = 1
   local count = #source
@@ -53,8 +50,7 @@ function M.extract_cursors(source)
   end
 
   if index <= count then
-    -- If this happens, is because the while loop called `break` early
-    -- This is very likely so we add the last character(s) to the output
+    -- Preserve any unscanned suffix if the loop exits early.
     local remainder = source:sub(index, #source)
     code = code .. remainder
   end

@@ -2,6 +2,7 @@ local specs = require("tests.utils.specs")
 
 describe("PHPDoc", function()
     it("keeps PHP variable names between native snippet placeholders", function()
+        -- A literal PHP dollar sign and an LSP tabstop both start with "$".
         local source = [[<?php
 function test($data, $message) {|cursor|
     return $data;

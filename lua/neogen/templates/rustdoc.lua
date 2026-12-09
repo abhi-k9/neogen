@@ -1,4 +1,5 @@
 return {
+    -- The Rust configuration supplies "//". Append "!" for inner docs and "/" for item docs.
     { nil, "! $1", { no_results = true, type = { "file" } } },
     { nil, "", { no_results = true, type = { "file" } } },
 

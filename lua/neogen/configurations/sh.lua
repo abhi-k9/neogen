@@ -18,6 +18,8 @@ template.data = {
                 extract = function(node)
                     local tree = {
                         {
+                            -- Shell functions have no formal parameter list. Look inside the body
+                            -- for expansions used by the Arguments and Globals template sections.
                             node_type = "compound_statement",
                             retrieve = "first",
                             subtree = {

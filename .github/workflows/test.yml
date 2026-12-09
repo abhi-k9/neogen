@@ -16,12 +16,19 @@ jobs:
       with:
         path: neogen
 
+    # action-setup-vim extracts the Windows release with the unzip executable.
+    - name: Ensure unzip is available on Windows
+      if: runner.os == 'Windows'
+      run: |
+        if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+
     - name: Setup Neovim
       uses: rhysd/action-setup-vim@v1
       with:
         neovim: true
         version: ${{ matrix.neovim }}
 
+    # Add a parser here when a new language spec first needs it in headless Neovim.
     - name: Compile Needed Parsers
       working-directory: ./neogen
       run: |

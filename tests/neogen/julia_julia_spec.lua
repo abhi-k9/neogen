@@ -1,6 +1,4 @@
---- Test cases for julia
----
---- @module 'tests.neogen.julia_spec'
+-- The expected docstrings check the rendered signature as well as the argument or field list.
 
 local specs = require("tests.utils.specs")
 

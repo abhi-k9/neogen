@@ -6,6 +6,7 @@ return {
     { nil, " */", { no_results = true, type = { "func", "file", "class" } } },
     { nil, "", { no_results = true, type = { "file" } } },
 
+    -- Populated declarations get a full block. File headers use the empty-data block above.
     { nil, "/**", { type = { "func", "class", "type" } } },
     { i.ClassName, " * @class %s", { type = { "class" } } },
     { i.Type, " * @typedef %s", { type = { "type" } } },

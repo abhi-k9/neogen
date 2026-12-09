@@ -5,10 +5,10 @@ return {
     { nil,            '""" $1 """',  { no_results = true, type = { "class" } } },
     { nil,            '"""' },
     { "signature",    "    %s" },
-    -- { nil, "" },
     { nil,            "" },
     { nil,            "$1" },
     { nil,            "" },
+    -- Use the same typed name/type records under Arguments for functions and Fields for structs.
     { i.HasParameter, "# Arguments", { type = { "func" } } },
     { i.HasParameter, "# Fields",    { type = { "class" } } },
     {

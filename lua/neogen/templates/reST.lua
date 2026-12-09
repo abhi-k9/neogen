@@ -12,6 +12,7 @@ return {
 
     { nil, '"""$1' },
     { nil, "" },
+    -- A parameter without a source type hint gets a separate editable :type field.
     {
         i.Parameter,
         ":param %s: $1",

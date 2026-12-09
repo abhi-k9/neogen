@@ -8,6 +8,7 @@ return {
     { nil, "/// <summary>", {} },
     { nil, "/// $1", {} },
     { nil, "/// </summary>", {} },
+    -- C# indexers use the type category and can supply parameters just like methods.
     { i.Parameter, '/// <param name="%s">$1</param>', { type = { "func", "type" } } },
     { i.Tparam, '/// <typeparam name="%s">$1</typeparam>', { type = { "func", "class" } } },
     { i.Return, "/// <returns>$1</returns>", { type = { "func", "type" } } },

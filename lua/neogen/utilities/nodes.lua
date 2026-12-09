@@ -26,18 +26,18 @@ return {
         return results
     end,
 
-    --- Find all nested childs from `parent` that match `node_name`. Returns a table of found nodes
+    --- Collect matching named descendants in a shared list during a depth-first walk.
     --- @param parent TSNode
     --- @param node_name string
     --- @param opts table
-    ---   - opts.first (bool):      if true, breaks at the first recursive item
+    ---   - opts.first (bool): stop this level once a result exists. Nested calls collect all matches.
     --- @return table
     recursive_find = function(self, parent, node_name, opts)
         opts = opts or {}
         local results = opts.results or {}
 
         for child in parent:iter_children() do
-            -- Find the first recursive item and breaks
+            -- Descendants append to the same list so callers see matches from deeper levels.
             if child:named() and child:type() == node_name then
                 table.insert(results, child)
             end
@@ -52,10 +52,11 @@ return {
         return results
     end,
 
-    --- Get all required nodes from tree
+    --- Apply a language configuration's matching rules to a declaration.
     --- @param parent TSNode the parent node
     --- @param tree table a nested table : { retrieve = "all|first", node_type = node_name, subtree = tree, recursive = true }
-    --- If you want to extract the node, do not specify the subtree and instead: extract = true
+    --- Leaf rules collect TSNodes under the rule's "as" alias or node_type (default "_").
+    --- Nested rules share the result table, so different paths can feed one template item.
     --- Optional: you can specify position = number instead of retrieve, and it will fetch the child node at position number
     --- @param result? table the table of results
     --- @return table result a table of k,v where k are node_types and v all matched nodes
@@ -71,7 +72,7 @@ return {
             -- Match all child nodes of the parent node
             local matched = self:matching_child_nodes(parent, subtree.node_type)
 
-            -- Only keep the node with custom position
+            -- Position is one-based within the filtered children (all named children if no type was given).
             if not subtree.retrieve then
                 assert(type(subtree.position) == "number", "please require position if retrieve is nil")
                 matched = { matched[subtree.position] }

@@ -10,6 +10,7 @@ return {
     { nil, "/**", { type = { "type", "func" } } },
     { nil, " * $1", { type = { "func" } } },
     { nil, " *", { type = { "func" } } },
+    -- Property entries use @var. Function entries preserve the dollar-prefixed names from the parser.
     { i.Type, " * @var $1", { type = { "type" } } },
     { i.Parameter, " * @param $1 %s $1", { type = { "func" } } },
     { i.Return, " * @return $1", { type = { "func" } } },

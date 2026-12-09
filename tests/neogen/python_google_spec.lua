@@ -1,6 +1,5 @@
---- Make sure Python docstrings generate as expected.
----
---- @module 'tests.neogen.python_spec'
+-- Fixtures exercise how the Python extractor selects sections of a Google-style docstring.
+-- Multiple cursor markers in a fixture exercise generation in nested declarations.
 
 local specs = require('tests.utils.specs')
 

@@ -6,7 +6,7 @@ end
 
 config.setup = function(default, user)
     local data = vim.tbl_deep_extend("keep", user or {}, default)
-    -- fetch configs if users have configuration
+    -- Fill gaps in explicit filetype overrides from the bundled configuration.
     for ft, conf in pairs(data.languages) do
         local ok, ft_config = pcall(require, "neogen.configurations." .. ft)
         if ok then
@@ -14,6 +14,8 @@ config.setup = function(default, user)
         end
     end
 
+    -- Load other bundled languages on first access. A custom filetype can supply
+    -- its entire configuration through setup() without a module on disk.
     setmetatable(data.languages, {
         __index = function(langs, ft)
             local ok, ft_config = pcall(require, "neogen.configurations." .. ft)

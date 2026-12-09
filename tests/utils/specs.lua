@@ -4,7 +4,7 @@ local neogen = require("neogen")
 local M = {}
 
 --- Make a docstring for given language and return the `neogen` result.
----@param source string Pseudo-source-code to call. It contains `"|cursor|"` which is the expected user position.
+---@param source string Buffer contents with |cursor| marking each generation site.
 ---@param filetype string Buffer filetype.
 ---@param neogen_opts table? Custom Neogen opts passed during generate command.
 ---@return string? # The same source code, after calling neogen.

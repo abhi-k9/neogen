@@ -58,6 +58,7 @@ snippet.to_snippet = function(template, marks, pos)
         local start = 1
         while marks[index] and marks[index].row == pos[1] + r - 1 do
             local mark = marks[index]
+            -- Slice before escaping. Added backslashes would shift later byte offsets.
             table.insert(parts, escape_text(line:sub(start, mark.col)))
             if mark.text and conf.enable_placeholders then
                 table.insert(parts, ("${%d:%s}"):format(index, escape_text(mark.text)))

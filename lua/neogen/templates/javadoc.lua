@@ -9,6 +9,7 @@ return {
     { nil, " * $1" },
     { nil, " *" },
     { i.Parameter, " * @param %s $1" },
+    -- KDoc also loads this table. Kotlin primary constructor properties use this row.
     { i.ClassAttribute, " * @property %s $1" },
     { i.Return, " * @return $1" },
     { i.Throw, " * @throws %s $1" },

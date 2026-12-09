@@ -11,6 +11,8 @@ template.parent = {
     type = { "call" },
 }
 
+-- Required names are direct children of method_parameters. Optional parameters
+-- wrap the name and default expression one level deeper.
 local identifier = {
     retrieve = "first",
     node_type = "identifier",

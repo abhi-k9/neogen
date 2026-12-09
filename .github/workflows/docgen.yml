@@ -16,6 +16,7 @@ jobs:
           neovim: true
           version: nightly
       - uses: actions/checkout@v2
+      # Keep this path in sync with the runtimepath in scripts/minimal_init.vim.
       - name: Install Mini.nvim
         uses: actions/checkout@v2
         with:

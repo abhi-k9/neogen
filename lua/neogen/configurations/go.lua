@@ -10,6 +10,8 @@ return {
     },
 
     data = {
+        -- The Go grammar names a function with an identifier and a method with a
+        -- field_identifier. Both must populate func_name for the GoDoc template.
         func = {
             ["function_declaration"] = {
                 ["0"] = {

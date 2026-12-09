@@ -12,6 +12,7 @@ return {
 
     { nil, "#######################################" },
     { nil, "# $1" },
+    -- Emit each section heading once, before the first matching expansion from the body.
     { "variable_name", "#   %s", { before_first_item = { "# Globals:" } } },
     { i.Parameter, "#   $1", { before_first_item = { "# Arguments:" } } },
     { nil, "#######################################" },

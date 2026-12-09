@@ -57,6 +57,8 @@ return {
             },
         },
         class = {
+            -- Feed named fields through the same Parameter key the alternative
+            -- Rust template uses for function arguments.
             ["struct_item|trait_item"] = {
                 ["0"] = {
                     extract = function(node)

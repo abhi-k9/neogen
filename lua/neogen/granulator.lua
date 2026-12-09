@@ -2,7 +2,8 @@ local helpers = require("neogen.utilities.helpers")
 
 --- Tries to use the configuration to find all required content nodes from the parent node
 ---@param parent_node TSNode the node found by the locator
----@param node_data table the data from configurations[lang].data
+---@param node_data table Rules for the selected annotation type in configurations[lang].data.
+---@return table? items Lists keyed by template item. A missing indexed child aborts extraction.
 return function(parent_node, node_data)
     local result = {}
     if not parent_node then
@@ -19,6 +20,8 @@ return function(parent_node, node_data)
                 local index = tonumber(i)
                 assert(index, "Need a valid index")
 
+                -- Rule "0" selects the declaration. Positive rule indices count named
+                -- children from one, while Tree-sitter counts them from zero.
                 local child_node = index == 0 and parent_node or parent_node:named_child(index - 1)
 
                 if not child_node then

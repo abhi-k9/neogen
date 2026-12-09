@@ -195,7 +195,7 @@ function neogen.jump_next()
     mark:jump()
 end
 
---- Jumps to the next cursor template position
+--- Jumps to the previous cursor template position
 ---@private
 function neogen.jump_prev()
     mark:jump(true)
@@ -220,16 +220,12 @@ end
 
 --- Contribute to Neogen
 ---
---- *   Want to add a new language?
----     1.  Using the defaults to generate a new language support:
----         https://github.com/abhi-k9/neogen/blob/main/docs/adding-languages.md
----     2.  (advanced) Only if the defaults aren't enough, please see here:
----         https://github.com/abhi-k9/neogen/blob/main/docs/advanced-integration.md
---- *   Want to contribute to an existing language?
----     I guess you can still read the previous links, as they have some valuable knowledge inside.
----     You can go and directly open/edit the configuration file relative to the language you want to contribute to.
+--- The contributor guide walks through running the checkout, tracing an
+--- annotation through the source, and testing changes.
+--- https://github.com/abhi-k9/neogen/blob/main/CONTRIBUTING.md
 ---
---- Feel free to submit a PR, I will be happy to help you !
+--- The language guide shows how to add a filetype or annotation convention.
+--- https://github.com/abhi-k9/neogen/blob/main/docs/adding-languages.md
 ---@tag neogen-develop
 ---@toc_entry Contributing
 

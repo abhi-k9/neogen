@@ -12,6 +12,7 @@ return {
 
     { nil, '"""$1' },
     { i.HasParameter, "", { type = { "func" } } },
+    -- Section flags emit the heading once. Each entry gets its own indented description via after_each.
     { i.HasParameter, "Parameters", { type = { "func" } } },
     { i.HasParameter, "----------", { type = { "func" } } },
     {

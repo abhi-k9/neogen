@@ -73,6 +73,8 @@ local c_function_extractor = function(node)
     local nodes = nodes_utils:matching_nodes_from(node, tree)
     local res = extractors:extract_from_matched(nodes)
 
+    -- Pointer and template wrappers can hide the signature from the first pass.
+    -- Re-run the same rules beside the nested declarator to fill the missing fields.
     if nodes.function_declarator then
         local subnodes = nodes_utils:matching_nodes_from(nodes.function_declarator[1]:parent(), tree)
         local subres = extractors:extract_from_matched(subnodes)

@@ -41,8 +41,8 @@ return {
         )
     end,
 
-    --- Copies a table to another table depending of the parameters that we want to expose
-    ---TODO: create a doc for the table structure
+    --- Build template data from a map of output keys to rules. A true rule copies
+    --- that key directly. A function computes its value from the whole input table.
     ---@param rules table the rules that we want to execute
     ---@param table table the table to copy
     ---@return table?

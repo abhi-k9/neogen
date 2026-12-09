@@ -316,6 +316,8 @@ return {
                             end
                         end
 
+                        -- The Has* items contain one entry per section. This lets a template emit
+                        -- one heading even when the section has several parameters or exceptions.
                         local results = helpers.copy({
                             [i.HasParameter] = function(t)
                                 return (t[i.Parameter] or t[i.Tparam]) and { true }
@@ -423,8 +425,7 @@ return {
                             end
                         end
 
-                        -- For other attributes only marked as assignments, we will check if they are not private and add them to the list
-                        -- Deliberately check inside the init function for assignments to "self"
+                        -- Also collect public attribute targets from assignments inside methods.
                         if nodes["assignment"] then
                             for _, assignment in ipairs(nodes["assignment"]) do
                                 -- Getting left side in assignment
