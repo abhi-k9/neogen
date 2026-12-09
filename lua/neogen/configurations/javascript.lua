@@ -3,6 +3,8 @@ local extractors = require("neogen.utilities.extractors")
 local nodes_utils = require("neogen.utilities.nodes")
 local template = require("neogen.template")
 
+-- Named functions expose the signature directly. Variable declarations wrap
+-- a function expression or an arrow function before reaching the same children.
 local function_tree = {
     {
         retrieve = "first",

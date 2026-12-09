@@ -10,6 +10,7 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@master
+      # diagram.svg in the README maps the plugin modules under lua/neogen.
       - name: Update diagram
         uses: githubocto/repo-visualizer@0.7.1
         with:

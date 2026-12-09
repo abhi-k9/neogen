@@ -3,6 +3,8 @@ local nodes_utils = require("neogen.utilities.nodes")
 local i = require("neogen.types.template").item
 local template = require("neogen.template")
 
+-- Build one record per parameter so a missing type on one argument cannot
+-- shift the name/type pairs for later arguments in the template.
 local construct_type_annotation = function(parameters)
     local results = parameters and {} or nil
     if parameters then

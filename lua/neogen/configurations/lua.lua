@@ -26,6 +26,8 @@ local function_extractor = function(node, type)
         },
     }
 
+    -- An assignment wraps its anonymous function in a function_definition.
+    -- Apply the same parameter and return rules inside that node.
     if type == "local" then
         tree = {
             {

@@ -1,6 +1,6 @@
 set rtp+=.
 
-" For test suites
+" The docgen workflow checks out mini.nvim here for the headless help build.
 set rtp+=./mini.nvim
 
 " If you are using packer

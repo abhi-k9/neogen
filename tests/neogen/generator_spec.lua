@@ -9,6 +9,7 @@ describe("annotation generation", function()
     end)
 
     it("keeps literal snippet characters and adjacent tabstops at their original columns", function()
+        -- The accented character occupies two bytes. Both tabstops belong just before "!".
         local snippet = require("neogen.snippet").to_snippet({ [[$x\y:é!]] }, {
             { row = 4, col = 7, text = [[$}\]] },
             { row = 4, col = 7, text = "two" },

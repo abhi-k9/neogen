@@ -23,7 +23,7 @@ local autocmd = {}
 
 autocmd.events = {}
 
---- Subscribe autocmd
+--- Register a Lua callback for this event. Calling the returned closure removes it.
 ---@param event string
 ---@param callback function
 ---@return function
@@ -40,7 +40,7 @@ autocmd.subscribe = function(event, callback)
     end
 end
 
---- Emit autocmd
+--- Run the callbacks registered for this event in subscription order.
 ---@param event string
 autocmd.emit = function(event)
     autocmd.events[event] = autocmd.events[event] or {}

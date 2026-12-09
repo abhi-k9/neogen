@@ -3,6 +3,8 @@ local extractors = require("neogen.utilities.extractors")
 local nodes_utils = require("neogen.utilities.nodes")
 local i = require("neogen.types.template").item
 
+-- C++ extends the C rules for declarations and Doxygen. Only class and struct
+-- extraction is defined here.
 local cpp_config = {
     parent = {
         class = { "class_specifier", "struct_specifier" },

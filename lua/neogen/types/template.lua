@@ -5,6 +5,8 @@
 
 local template = {}
 
+-- Shared result keys used by extractors, placeholder selection, and template rows.
+-- A language can also return its own keys, such as Go's "package_name".
 template.item = {
     Tparam = "tparam",
     Parameter = "parameters",

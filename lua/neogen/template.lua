@@ -119,8 +119,8 @@ end
 ---  }
 --- <
 --- - `local i = require("neogen.types.template").item`
----     Stores every supported node name that you can use for a language.
----     A node name is found with Treesitter during the configuration of a language
+---     Contains shared extraction keys such as i.Parameter. Language configurations
+---     map Tree-sitter node names to these keys and can also define their own.
 ---
 --- - `{ nil, "- $1", { type = { "class", "func" } } }`
 ---     Here is an item of a annotation convention.

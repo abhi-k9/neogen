@@ -1,7 +1,9 @@
 local default_locator = require("neogen.locators.default")
 
+--- Widen matches to include the export keyword or the full method signature
+--- so the generator can position documentation on the enclosing declaration.
 ---@param node_info Neogen.node_info
----@param nodes_to_match TSNode[]
+---@param nodes_to_match string[]
 ---@return TSNode?
 return function(node_info, nodes_to_match)
     local found_node = default_locator(node_info, nodes_to_match)

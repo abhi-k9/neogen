@@ -55,6 +55,8 @@ return {
                         }
                         local nodes = nodes_utils:matching_nodes_from(node, tree)
                         local res = extractors:extract_from_matched(nodes)
+                        -- The first named child supplies the candidate return type. Both conventions
+                        -- omit the return section for a void declaration.
                         if res.return_statement[1] == "void" then
                             res.return_statement = nil
                         end

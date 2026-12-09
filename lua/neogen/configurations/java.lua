@@ -3,6 +3,8 @@ local nodes_utils = require("neogen.utilities.nodes")
 local template = require("neogen.template")
 local i = require("neogen.types.template").item
 
+-- Constructors and methods share parameter and exception rules. Only methods
+-- forward the return statements to Javadoc.
 local function_tree = {
     {
         retrieve = "first",

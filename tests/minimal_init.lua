@@ -13,10 +13,12 @@ local plugins = {
     },
 }
 
+-- Resolve the plugin from this file so each Plenary subprocess tests the checkout.
 local tests_directory = vim.fn.fnamemodify(vim.fn.expand("<sfile>"), ":h")
 local plugin_root = vim.fn.fnamemodify(tests_directory, ":h")
 vim.opt.runtimepath:append(plugin_root)
 
+-- Existing override directories are used as-is. Fresh clones use the revisions above.
 for _, plugin in ipairs(plugins) do
     if vim.fn.isdirectory(plugin.directory) == 0 then
         vim.fn.mkdir(vim.fn.fnamemodify(plugin.directory, ":h"), "p")

@@ -12,6 +12,7 @@ local JUMP_TEXT = "$1"
 local ANY_TYPE = "any"
 local all_types_map, reverse_type_map, populated_filetypes = {}, {}, {}
 
+-- Templates identify the extracted item. Users configure placeholder text by role.
 local function todo_text(type)
     local i = require("neogen.types.template").item
     local todo = conf.placeholders_text
@@ -36,7 +37,8 @@ local function todo_text(type)
     })[type] or todo["description"]
 end
 
---- Create per filetype table of node types
+--- Index both directions for an unqualified :Neogen call. The locator needs node
+--- names, then the extractor needs the annotation type for the selected node.
 ---@param filetype string
 ---@param language any
 local function populate_filetype(filetype, language)
@@ -56,7 +58,7 @@ local function populate_filetype(filetype, language)
     end
 end
 
--- Get nearest parent node
+-- Resolve both the declaration and the annotation type that selects its extraction rules.
 local function get_parent_node(filetype, node_type, language)
     local parser_name = vim.treesitter.language.get_lang(filetype)
     local parser = vim.treesitter.get_parser(0, parser_name)
@@ -67,7 +69,7 @@ local function get_parent_node(filetype, node_type, language)
     local target_node, target_type
     local locator = language.locator or default_locator
 
-    -- Get a node. `type` could be a string or table
+    -- Locators receive both the node under the cursor and the host tree root.
     local function get_node(type)
         return locator({
             root = tree,
@@ -76,7 +78,7 @@ local function get_parent_node(filetype, node_type, language)
     end
 
     if match_any then
-        -- Populate node types for filetype if not already
+        -- Build the index lazily because explicit type requests already know their candidate nodes.
         if populated_filetypes[filetype] == nil then
             populate_filetype(filetype, language)
             populated_filetypes[filetype] = true
@@ -84,7 +86,7 @@ local function get_parent_node(filetype, node_type, language)
 
         target_node = get_node(all_types_map[filetype])
 
-        -- Lookup node type from a map since type names slightly differ
+        -- For example, map a Lua function_declaration back to the "func" configuration.
         target_type = target_node and reverse_type_map[filetype][target_node:type()]
     else
         target_node = get_node(language.parent[node_type])
@@ -117,10 +119,9 @@ local function get_place_pos(parent, position, append, typ)
         row, col = position(parent, typ)
     end
 
-    -- If the custom placement does not return the correct row and cols, default to the node range
-    -- Same if there is no custom placement
+    -- With no custom position, file headers start at the top and other annotations
+    -- inherit the start of the declaration.
     if not row and not col then
-        -- Because the file type is always at top
         if typ == "file" then
             row, col = 0, 0
         else
@@ -128,6 +129,7 @@ local function get_place_pos(parent, position, append, typ)
         end
     end
 
+    -- Languages with in-body annotations can anchor them at a child such as a block.
     append = append or {}
 
     if append.position == "after" and not vim.tbl_contains(append.disabled or {}, typ) then
@@ -150,8 +152,10 @@ end
 ---@param data table the data from the granulator, which is a set of [type] = results
 ---@param template table a template from the configuration
 ---@param required_type string
----@param annotation_convention string
----@return table { line, content }, with line being the line to append the content
+---@param annotation_convention string? Per-call override for this filetype.
+---@return integer row Zero-based insertion row.
+---@return string[] lines Indented lines with $1 markers still in place.
+---@return string[] defaults Placeholder text in marker order.
 local function generate_content(parent, data, template, required_type, annotation_convention)
     local row, col = get_place_pos(parent, template.position, template.append, required_type)
 
@@ -179,7 +183,7 @@ local function generate_content(parent, data, template, required_type, annotatio
         local inserted_type, formatted_str, opts = unpack(values)
         opts = opts or {}
         if type(opts.type) ~= "table" or vim.tbl_contains(opts.type, required_type) then
-            -- Will append the item before all their nodes
+            -- A section header appears once when its extraction key is present.
             if type(opts.before_first_item) == "table" and data[inserted_type] then
                 for _, s in ipairs(opts.before_first_item) do
                     append_str(s)
@@ -188,6 +192,7 @@ local function generate_content(parent, data, template, required_type, annotatio
 
             local ins_type = type(inserted_type)
             if ins_type == "nil" then
+                -- Literal rows can frame a populated annotation or supply its empty-data fallback.
                 local no_data = vim.tbl_isempty(data)
                 if opts.no_results then
                     if no_data then
@@ -292,11 +297,12 @@ return setmetatable({}, {
             local last_col = 0
             local len = 1
 
-            -- Replace each JUMP_TEXT with an pending text
+            -- Keep the buffer text marker-free. Mark columns count only the bytes that
+            -- survive removal, so adjacent markers can share the same column.
             local insert = string.gsub(line, pattern, "")
             table.insert(content, insert)
 
-            -- Find each JUMP_TEXT and create a mark for it
+            -- Keep scanning the original line, where marker offsets still exist.
             while true do
                 local s, e = string.find(line, pattern, last_col + 1)
                 if not s then
@@ -346,7 +352,7 @@ return setmetatable({}, {
             end
             vim.cmd("startinsert")
             mark:jump()
-            -- Add range mark after first jump
+            -- Install the range after the first jump so the original cursor can enter the annotation.
             mark:add_range_mark({ row, 0, row + #content - 1, #content[#content] })
         end
     end,

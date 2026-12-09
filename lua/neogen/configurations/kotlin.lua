@@ -11,6 +11,7 @@ template.parent = {
     func = { "function_declaration" },
 }
 
+-- KDoc uses @param for generic parameters on both classes and functions.
 local type_parameter = {
     node_type = "type_parameters",
     retrieve = "first",

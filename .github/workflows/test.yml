@@ -22,6 +22,7 @@ jobs:
         neovim: true
         version: ${{ matrix.neovim }}
 
+    # Add a parser here when a new language spec first needs it in headless Neovim.
     - name: Compile Needed Parsers
       working-directory: ./neogen
       run: |

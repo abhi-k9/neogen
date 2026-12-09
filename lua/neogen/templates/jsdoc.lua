@@ -10,6 +10,7 @@ return {
 
     { nil, "/**", { type = { "class", "func" } } },
     { i.ClassName, " * @classdesc $1", { before_first_item = { " * ", " * @class" }, type = { "class" } } },
+    -- Plain parameters need a type placeholder. For typed parameters, read name and type from one record.
     { i.Parameter, " * @param {$1} %s - $1", { type = { "func" } } },
     {
         { i.Type, i.Parameter },

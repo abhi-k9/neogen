@@ -17,6 +17,7 @@
 - [Configuration](#configuration)
 - [Supported Languages](#supported-languages)
 - [Adding Languages](#adding-languages)
+- [Contributing](#contributing)
 - [Tests](#tests)
 - [GIFS](#gifs)
 - [Credits](#credits)
@@ -193,14 +194,13 @@ See `:help neogen-develop` for the extension API.
 
 ![Visualization of this repo](./diagram.svg)
 
+## Contributing
+
+Run Neogen from a local checkout, trace a Lua annotation through the source, and try a change with a focused test. See the [contributor guide](CONTRIBUTING.md).
+
 ## Tests
 
-With Git, a C compiler, Make, and Neovim on your path, run these commands from the repository root. The test init downloads Plenary and the nvim-treesitter test dependency into Neovim's cache on first use.
-
-```sh
-nvim --headless -u tests/minimal_init.lua -c 'TSInstallSync python lua julia java php' -c 'qa!'
-make test
-```
+From the repository root, run `make test`. For the initial parser install and a single-spec command, see [Run the checkout](CONTRIBUTING.md#run-the-checkout) and [Test a change](CONTRIBUTING.md#test-a-change).
 
 ## GIFS
 

@@ -8,6 +8,7 @@ return {
     { nil, "-@license $1", { no_results = true, type = { "file" } } },
     { nil, "", { no_results = true, type = { "file" } } },
 
+    -- The Lua configuration supplies "--". The leading dash here completes the annotation prefix.
     { i.Parameter, "-@param %s $1|any" },
     { i.Vararg, "-@vararg $1|any" },
     { i.Return, "-@return $1|any" },

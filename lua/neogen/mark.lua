@@ -3,7 +3,7 @@
 ---@field bufnr number
 ---@field winid number
 ---@field index number
----@field last_cursor number
+---@field last_cursor_id number Extmark that tracks the original cursor as text moves.
 ---@field ids number[]
 ---@field range_id number
 local mark = {}
@@ -15,7 +15,8 @@ local function compare_pos(p1, p2)
     return p1[1] == p2[1] and p1[2] - p2[2] or p1[1] - p2[1]
 end
 
---- Start marks creation and get useful informations
+--- Start one jump session for the current window and buffer. Keep extmark IDs
+--- so subsequent edits move both the jump targets and the saved cursor.
 ---@private
 mark.start = function(self)
     if self.started then
@@ -76,6 +77,7 @@ mark.cursor_in_range = function(self, validated)
     local ret = validated or self:valid()
     if ret and self.range_id then
         local pos = api.nvim_win_get_cursor(self.winid)
+        -- Window cursor rows start at one. Both ends of the range use extmark coordinates.
         pos[1] = pos[1] - 1
         local row, col, end_row, end_col = self:get_range_mark()
         ret = compare_pos({ row, col }, pos) <= 0 and compare_pos({ end_row, end_col }, pos) >= 0
@@ -83,7 +85,7 @@ mark.cursor_in_range = function(self, validated)
     return ret
 end
 
---- Verify if the marks can be jumpable
+--- Check the next index and range. Reaching a boundary also ends the session.
 ---@param reverse boolean
 ---@return boolean
 ---@private

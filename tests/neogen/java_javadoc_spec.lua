@@ -1,6 +1,4 @@
---- Test cases for Javadoc
----
---- @module 'tests.neogen.java_javadoc_spec'
+-- An explicit class request from inside a method should document the enclosing interface.
 
 local specs = require('tests.utils.specs')
 
