@@ -11,7 +11,7 @@ nvim --headless -u tests/minimal_init.lua -c 'TSInstallSync python lua julia jav
 make test
 ```
 
-The test init adds this checkout to Neovim's runtime path, loads Plenary and nvim-treesitter from Neovim's cache, and enables the built-in snippet engine. To reuse existing dependency checkouts, set `PLENARY_DIRECTORY` and `NVIM_TREESITTER_DIRECTORY` to their paths. Use the revisions listed in [the test init](tests/minimal_init.lua).
+The test init adds this checkout to Neovim's runtime path, loads Plenary and nvim-treesitter from Neovim's cache, and enables the built-in snippet engine. The compiled parsers live under `neogen/parsers-v0.10.0` in the same cache so the installer and each test process can find them. To reuse existing dependency checkouts, set `PLENARY_DIRECTORY` and `NVIM_TREESITTER_DIRECTORY` to their paths. Use the revisions listed in [the test init](tests/minimal_init.lua).
 
 To try a change, start a fresh editor from the repository root.
 
