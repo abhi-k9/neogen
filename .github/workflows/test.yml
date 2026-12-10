@@ -1,40 +1,67 @@
----
-on: [push, pull_request]
 name: test
+
+on:
+  push:
+    branches: [main]
+    paths: &test_inputs
+      - 'lua/**'
+      - 'tests/**'
+      - 'Makefile'
+      - '.github/workflows/test.yml'
+  pull_request:
+    paths: *test_inputs
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer revision of the same PR supersedes its previous test run.
+concurrency:
+  group: test-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Keep macOS coverage off the PR path while hosted runners are scarce.
+        os: >-
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+              && '["macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         neovim: [v0.10.0]
     runs-on: ${{ matrix.os }}
     name: "OS: ${{ matrix.os }} - Neovim: ${{ matrix.neovim }}"
     steps:
-    - name: Checkout neogen
-      uses: actions/checkout@v4
-      with:
-        path: neogen
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-    # action-setup-vim extracts the Windows release with the unzip executable.
-    - name: Ensure unzip is available on Windows
-      if: runner.os == 'Windows'
-      run: |
-        if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+      # action-setup-vim extracts the Windows release with the unzip executable.
+      - name: Ensure unzip is available on Windows
+        if: runner.os == 'Windows'
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
 
-    - name: Setup Neovim
-      uses: rhysd/action-setup-vim@v1
-      with:
-        neovim: true
-        version: ${{ matrix.neovim }}
+      - name: Setup Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.neovim }}
 
-    # Add a parser here when a new language spec first needs it in headless Neovim.
-    - name: Compile Needed Parsers
-      working-directory: ./neogen
-      run: |
-        nvim -u tests/minimal_init.lua --headless -c "TSInstallSync python lua julia java php" -c "q"
+      # These are native libraries. The test init pins the grammar revisions,
+      # and this workflow lists the parsers to compile on a cache miss.
+      - name: Cache Tree-sitter parsers
+        id: parsers
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.os == 'Windows' && '~/AppData/Local/nvim-data/neogen/parsers-v0.10.0' || '~/.local/share/nvim/neogen/parsers-v0.10.0' }}
+          key: parsers-${{ runner.os }}-${{ runner.arch }}-${{ matrix.neovim }}-${{ hashFiles('tests/minimal_init.lua', '.github/workflows/test.yml') }}
 
-    - name: Run tests
-      working-directory: ./neogen
-      run: |
-        make test
+      - name: Compile parsers
+        if: steps.parsers.outputs.cache-hit != 'true'
+        run: nvim --headless -u tests/minimal_init.lua -c "TSInstallSync python lua julia java php" -c "qa!"
+
+      - name: Run tests
+        run: make test
