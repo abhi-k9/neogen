@@ -4,10 +4,22 @@ on:
   push:
     branches:
       - main
+    # MiniDoc reads these three modules in scripts/minidoc.lua.
+    paths:
+      - 'lua/neogen/init.lua'
+      - 'lua/neogen/snippet.lua'
+      - 'lua/neogen/template.lua'
+      - 'scripts/minidoc.lua'
+      - 'scripts/minimal_init.vim'
+      - 'doc/neogen.txt'
+      - 'Makefile'
+      - '.github/workflows/docgen.yml'
 
 jobs:
   docgen:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Install Neovim
         uses: rhysd/action-setup-vim@v1
@@ -15,12 +27,13 @@ jobs:
         with:
           neovim: true
           version: nightly
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v6
       # Keep this path in sync with the runtimepath in scripts/minimal_init.vim.
       - name: Install Mini.nvim
-        uses: actions/checkout@v2
+        uses: actions/checkout@v6
         with:
-          repository: echasnovski/mini.nvim
+          repository: nvim-mini/mini.nvim
+          persist-credentials: false
           path: mini.nvim
       - name: Generate vim docs
         run: make documentation

@@ -43,6 +43,8 @@ nvim --headless --noplugin -u tests/minimal_init.lua -c "lua require('plenary.bu
 
 Run `make test` for the full suite. When introducing a spec for a new parser, add its name to the parser installation step in [the test workflow](.github/workflows/test.yml) and the setup command above.
 
+The test workflow runs the suite on Linux and Windows for pull requests and pushes to `main` that change code, tests, or the test build. CI reuses compiled parsers across runs. macOS runs weekly and can also be started from **Actions → test → Run workflow**.
+
 ## Update Neovim help
 
 MiniDoc builds `doc/neogen.txt` from annotated Lua comments in the three modules listed in [the generation script](scripts/minidoc.lua). Ordinary implementation comments use `--`. Public help uses `---` blocks with tags such as `---@tag`.
@@ -56,3 +58,5 @@ git diff -- doc/neogen.txt
 ```
 
 The nested `mini.nvim` checkout is a build dependency. Stage the changed help sources and generated help file by name.
+
+To refresh the source tree diagram in the README, select **Actions → Create diagram → Run workflow** on `main`.
