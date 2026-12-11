@@ -20,6 +20,43 @@ describe("annotation generation", function()
         assert.equal([[$x\y:é$}\two!]], vim.api.nvim_get_current_line())
     end)
 
+    it("uses the latest placeholder and parent rules after setup runs again", function()
+        vim.cmd("enew!")
+        vim.bo.filetype = "lua"
+        vim.api.nvim_buf_set_lines(0, 0, -1, false, { "local function greet() end" })
+        local function first_line()
+            local lines = neogen.generate({ return_snippet = true })
+            return lines[1]
+        end
+
+        neogen.setup({})
+        assert.equal("--- ${1:[TODO:description]}", first_line())
+        neogen.setup({ placeholders_text = { description = "Updated" } })
+        assert.equal("--- ${1:Updated}", first_line())
+
+        -- Without function_declaration in the parent list, the nearest match is the file.
+        neogen.setup({
+            enable_placeholders = false,
+            languages = { lua = { parent = { func = { "function_definition" } } } },
+        })
+        assert.equal("---@module $1", first_line())
+    end)
+
+    it("leaves the buffer alone when an extraction rule needs a missing child", function()
+        vim.cmd("enew!")
+        vim.bo.filetype = "lua"
+        local source = "local function greet() end"
+        vim.api.nvim_buf_set_lines(0, 0, -1, false, { source })
+        local rule = { extract = function() error("missing child reached the extractor") end }
+        neogen.setup({
+            languages = {
+                lua = { data = { func = { function_declaration = { ["99"] = rule } } } },
+            },
+        })
+        neogen.generate({ type = "func" })
+        assert.same({ source }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    end)
+
     it("creates native jump marks for a file annotation before an empty line", function()
         neogen.setup({})
         vim.cmd("enew!")

@@ -396,91 +396,31 @@ describe("python: google_docstrings", function()
             assert.equal(expected, result)
         end)
 
-        -- TODO: These tests currently fail but should pass. Fix the bugs!
-        -- it("works with *args typed arguments", function()
-        --     local source = [[
-        --     def foo(*args: list[str]):|cursor|
-        --         pass
-        --     ]]
-        --
-        --     local expected = [[
-        --     def foo(*args: list[str]):
-        --         """[TODO:description]
-        --
-        --         Args:
-        --             *args: [TODO:description]
-        --         """
-        --         pass
-        --     ]]
-        --
-        --     local result = _make_python_docstring(source)
-        --
-        --     assert.equal(expected, result)
-        -- end)
-        --
-        -- it("works with *args untyped arguments", function()
-        --     local source = [[
-        --     def foo(*args):|cursor|
-        --         pass
-        --     ]]
-        --
-        --     local expected = [[
-        --     def foo(*args):
-        --         """[TODO:description]
-        --
-        --         Args:
-        --             *args: [TODO:description]
-        --         """
-        --         pass
-        --     ]]
-        --
-        --     local result = _make_python_docstring(source)
-        --
-        --     assert.equal(expected, result)
-        -- end)
+        it("keeps the stars on typed variadic arguments", function()
+            local result = make_google_docstrings([[def foo(*args: list[str], **kwargs: dict[str, str]):|cursor|
+    pass]])
+            assert.equal([[def foo(*args: list[str], **kwargs: dict[str, str]):
+    """[TODO:description]
 
-        -- TODO: These tests currently fail but should pass. Fix the bugs!
-        -- it("works with *kwargs typed arguments", function()
-        --     local source = [[
-        --     def foo(**kwargs: dict[str, str]):|cursor|
-        --         pass
-        --     ]]
-        --
-        --     local expected = [[
-        --     def foo(**kwargs: dict[str, str]):
-        --         """[TODO:description]
-        --
-        --         Args:
-        --             **kwargs: [TODO:description]
-        --         """
-        --         pass
-        --     ]]
-        --
-        --     local result = _make_python_docstring(source)
-        --
-        --     assert.equal(expected, result)
-        -- end)
-        --
-        -- it("works with *args untyped arguments", function()
-        --     local source = [[
-        --     def foo(**kwargs):|cursor|
-        --         pass
-        --     ]]
-        --
-        --     local expected = [[
-        --     def foo(**kwargs):
-        --         """[TODO:description]
-        --
-        --         Args:
-        --             **kwargs: [TODO:description]
-        --         """
-        --         pass
-        --     ]]
-        --
-        --     local result = _make_python_docstring(source)
-        --
-        --     assert.equal(expected, result)
-        -- end)
+    Args:
+        *args: [TODO:description]
+        **kwargs: [TODO:description]
+    """
+    pass]], result)
+        end)
+
+        it("includes an Args section for untyped variadic arguments alone", function()
+            local result = make_google_docstrings([[def foo(*args, **kwargs):|cursor|
+    pass]])
+            assert.equal([[def foo(*args, **kwargs):
+    """[TODO:description]
+
+    Args:
+        *args: [TODO:args]
+        **kwargs: [TODO:kwargs]
+    """
+    pass]], result)
+        end)
     end)
 
     describe("func - raises", function()
@@ -628,6 +568,19 @@ describe("python: google_docstrings", function()
     end)
 
     describe("func - returns", function()
+        it("ignores a nested function's value when the outer function only has a bare return", function()
+            local source = [[def outer():|cursor|
+    def inner():
+        return 42
+    return]]
+            local expected = [[def outer():
+    """[TODO:description]"""
+    def inner():
+        return 42
+    return]]
+            assert.equal(expected, make_google_docstrings(source))
+        end)
+
         it("does not show if there are only implicit returns", function()
             local source = [[
         def foo(bar):|cursor|

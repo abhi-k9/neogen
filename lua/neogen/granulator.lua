@@ -1,5 +1,3 @@
-local helpers = require("neogen.utilities.helpers")
-
 --- Tries to use the configuration to find all required content nodes from the parent node
 ---@param parent_node TSNode the node found by the locator
 ---@param node_data table Rules for the selected annotation type in configurations[lang].data.
@@ -11,7 +9,7 @@ return function(parent_node, node_data)
     end
 
     for parent_type, child_data in pairs(node_data) do
-        local matches = helpers.split(parent_type, "|", true)
+        local matches = vim.split(parent_type, "|", { plain = true })
 
         -- Look if the parent node is one of the matches
         if vim.tbl_contains(matches, parent_node:type()) then
@@ -29,10 +27,6 @@ return function(parent_node, node_data)
                 end
 
                 if not data.match or child_node:type() == data.match then
-                    if not type(data.extract) == "function" then
-                        return
-                    end
-
                     -- Extract content from it { [type] = { data } }
                     for type, extracted_data in pairs(data.extract(child_node)) do
                         result[type] = extracted_data

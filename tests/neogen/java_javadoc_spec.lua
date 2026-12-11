@@ -1,5 +1,3 @@
--- An explicit class request from inside a method should document the enclosing interface.
-
 local specs = require('tests.utils.specs')
 
 local function make_javadoc(source, type)
@@ -7,8 +5,19 @@ local function make_javadoc(source, type)
 end
 
 describe("java: javadoc", function()
+    it("shares parameter and exception rules but omits constructor returns", function()
+        local method = make_javadoc("class Foo {\n    |cursor|int get(int n) throws Error { return n; }\n}", "func")
+        local constructor = make_javadoc("class Foo {\n    |cursor|Foo(int n) throws Error { return; }\n}", "func")
+        for _, result in ipairs({ method, constructor }) do
+            assert.matches("@param n ", result)
+            assert.matches("@throws Error ", result)
+        end
+        assert.matches("@return ", method)
+        assert.is_nil(constructor:find("@return "))
+    end)
+
     describe("class", function()
-        it("works with a basic interface", function()
+        it("finds the enclosing interface from inside a method", function()
             local source = [[
         public interface Entity {
             @NonNull UUID getId();|cursor|

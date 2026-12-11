@@ -20,14 +20,6 @@ return {
         return vim.tbl_keys(language.parent)
     end,
 
-    ---@param s string
-    ---@param sep string
-    ---@param plain boolean
-    ---@return string[]
-    split = function(s, sep, plain)
-        return vim.split(s, sep, { plain = plain })
-    end,
-
     --- Gets the text from the node
     ---@private
     ---@param node TSNode node to fetch text from
@@ -35,28 +27,5 @@ return {
     ---@return table newline separated list of text
     get_node_text = function(node, bufnr)
         return vim.split(vim.treesitter.get_node_text(node, bufnr or 0), "\n")
-    end,
-
-    --- Build template data from a map of output keys to rules. A true rule copies
-    --- that key directly. A function computes its value from the whole input table.
-    ---@param rules table the rules that we want to execute
-    ---@param table table the table to copy
-    ---@return table?
-    ---@private
-    copy = function(rules, table)
-        local copy = {}
-
-        for parameter, rule in pairs(rules) do
-            if type(rule) == "function" then
-                copy[parameter] = rule(table)
-            elseif rule == true then
-                copy[parameter] = table[parameter]
-            else
-                vim.notify("Incorrect rule format for parameter " .. parameter, vim.log.levels.ERROR)
-                return
-            end
-        end
-
-        return copy
     end,
 }
