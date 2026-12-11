@@ -3,7 +3,7 @@
 
 # Neogen - Your Annotation Toolkit
 
-[![Neovim](https://img.shields.io/badge/Neovim%200.10.0+-green.svg?style=for-the-badge&logo=neovim)](https://neovim.io)
+[![Neovim](https://img.shields.io/badge/Neovim%200.12.0+-green.svg?style=for-the-badge&logo=neovim)](https://neovim.io)
 [![Lua](https://img.shields.io/badge/Lua-blue.svg?style=for-the-badge&logo=lua)](http://www.lua.org)
 
 </div>
@@ -34,7 +34,7 @@
 
 ## Requirements
 
-Use Neovim 0.10 or later. Install the Tree-sitter parser for each language you want to annotate. Run `:InspectTree` in a source buffer to check the active parser.
+Use Neovim 0.12 or later. Install the Tree-sitter parser for each language you want to annotate. Run `:InspectTree` in a source buffer to check the active parser.
 
 ## Installation
 

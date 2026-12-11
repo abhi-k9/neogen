@@ -167,16 +167,16 @@ end
             assert.equal(expected, result)
         end)
 
-        it("works with optional arguments", function()
+        it("documents the optional argument when its default is an identifier", function()
             local source = [[
-function foo(a, b=1)
+function foo(a, b=default_b)
 |cursor|
 end
         ]]
 
             local expected = [[
 """
-    foo(a, b=1)
+    foo(a, b=default_b)
 
 [TODO:description]
 
@@ -184,7 +184,7 @@ end
 - `a`: [TODO:parameter]
 - `b`: [TODO:parameter]
 """
-function foo(a, b=1)
+function foo(a, b=default_b)
 
 end
         ]]

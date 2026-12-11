@@ -61,7 +61,11 @@ end
 -- Resolve both the declaration and the annotation type that selects its extraction rules.
 local function get_parent_node(filetype, node_type, language)
     local parser_name = vim.treesitter.language.get_lang(filetype)
-    local parser = vim.treesitter.get_parser(0, parser_name)
+    local parser, err = vim.treesitter.get_parser(0, parser_name)
+    if not parser then
+        notify(err, vim.log.levels.WARN)
+        return
+    end
     local tstree = parser:parse()[1]
     local tree = tstree:root()
     local current_node = vim.treesitter.get_node({ ignore_injections = false })

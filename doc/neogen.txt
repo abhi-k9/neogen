@@ -16,6 +16,8 @@ What is Neogen ?
 
 # Abstract~
 
+Neogen requires Neovim 0.12 or later.
+
 Neogen is an extensible and extremely configurable annotation generator for your favorite languages
 
 Want to know what the supported languages are ?

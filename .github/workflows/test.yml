@@ -30,7 +30,7 @@ jobs:
         os: >-
           ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
               && '["macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
-        neovim: [v0.10.0]
+        neovim: [v0.12.0]
     runs-on: ${{ matrix.os }}
     name: "OS: ${{ matrix.os }} - Neovim: ${{ matrix.neovim }}"
     steps:
@@ -50,18 +50,23 @@ jobs:
           neovim: true
           version: ${{ matrix.neovim }}
 
-      # These are native libraries. The test init pins the grammar revisions,
-      # and this workflow lists the parsers to compile on a cache miss.
+      # Native parsers depend on the platform, Neovim ABI and pinned grammars.
       - name: Cache Tree-sitter parsers
         id: parsers
         uses: actions/cache@v5
         with:
-          path: ${{ runner.os == 'Windows' && '~/AppData/Local/nvim-data/neogen/parsers-v0.10.0' || '~/.local/share/nvim/neogen/parsers-v0.10.0' }}
-          key: parsers-${{ runner.os }}-${{ runner.arch }}-${{ matrix.neovim }}-${{ hashFiles('tests/minimal_init.lua', '.github/workflows/test.yml') }}
+          path: ${{ runner.os == 'Windows' && '~/AppData/Local/nvim-data/neogen/test-parsers' || '~/.local/share/nvim/neogen/test-parsers' }}
+          key: parsers-${{ runner.os }}-${{ runner.arch }}-${{ matrix.neovim }}-${{ hashFiles('tests/install_parsers.lua', '.github/workflows/test.yml') }}
+
+      - name: Install Tree-sitter CLI
+        if: steps.parsers.outputs.cache-hit != 'true'
+        uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
+        with:
+          tree-sitter-ref: v0.26.3
 
       - name: Compile parsers
         if: steps.parsers.outputs.cache-hit != 'true'
-        run: nvim --headless -u tests/minimal_init.lua -c "TSInstallSync python lua julia java php" -c "qa!"
+        run: nvim -l tests/install_parsers.lua
 
       - name: Run tests
         run: make test
