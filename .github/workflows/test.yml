@@ -30,7 +30,7 @@ jobs:
         os: >-
           ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
               && '["macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
-        neovim: [v0.12.0]
+        neovim: [v0.12.0, v0.13.0]
     runs-on: ${{ matrix.os }}
     name: "OS: ${{ matrix.os }} - Neovim: ${{ matrix.neovim }}"
     steps:
