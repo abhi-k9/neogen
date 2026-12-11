@@ -2,7 +2,7 @@
 
 ## Run the checkout
 
-Use Git, Make, a C compiler, the Tree-sitter CLI (CI uses 0.26.3), and Neovim 0.12 or later. CI tests the minimum supported release, 0.12.0.
+Use Git, Make, a C compiler, the Tree-sitter CLI (CI uses 0.26.3), and Neovim 0.12 or later. CI tests both the minimum supported release (0.12.0) and 0.13.0.
 
 ```sh
 git clone https://github.com/abhi-k9/neogen.git

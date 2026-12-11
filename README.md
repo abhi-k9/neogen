@@ -34,7 +34,7 @@
 
 ## Requirements
 
-Use Neovim 0.12 or later. Install the Tree-sitter parser for each language you want to annotate. Run `:InspectTree` in a source buffer to check the active parser.
+Use Neovim 0.12.0 or later. CI tests Neovim 0.12.0 and 0.13.0. Install the Tree-sitter parser for each language you want to annotate. Run `:InspectTree` in a source buffer to check the active parser.
 
 ## Installation
 
