@@ -6,6 +6,8 @@
 ---
 --- # Abstract~
 ---
+--- Neogen requires Neovim 0.12 or later.
+---
 --- Neogen is an extensible and extremely configurable annotation generator for your favorite languages
 ---
 --- Want to know what the supported languages are ?
@@ -37,6 +39,7 @@ local notify = helpers.notify
 ---@usage `require('neogen').setup({})` (replace `{}` with your `config` table)
 ---@toc_entry The setup function
 neogen.setup = function(opts)
+    assert(vim.fn.has("nvim-0.12") == 1, "Neogen requires Neovim 0.12 or later")
     conf = config.setup(neogen.configuration, opts)
     if conf.enabled then
         neogen.generate_command()

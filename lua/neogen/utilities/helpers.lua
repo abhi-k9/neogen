@@ -25,7 +25,7 @@ return {
     ---@param plain boolean
     ---@return string[]
     split = function(s, sep, plain)
-        return vim.fn.has("nvim-0.6") == 1 and vim.split(s, sep, { plain = plain }) or vim.split(s, sep, plain)
+        return vim.split(s, sep, { plain = plain })
     end,
 
     --- Gets the text from the node
@@ -34,11 +34,7 @@ return {
     ---@param bufnr? number originated buffer number. Defaults to 0
     ---@return table newline separated list of text
     get_node_text = function(node, bufnr)
-        return vim.split(
-            vim.treesitter.get_node_text and vim.treesitter.get_node_text(node, bufnr or 0)
-                or vim.treesitter.query.get_node_text(node, bufnr or 0),
-            "\n"
-        )
+        return vim.split(vim.treesitter.get_node_text(node, bufnr or 0), "\n")
     end,
 
     --- Build template data from a map of output keys to rules. A true rule copies

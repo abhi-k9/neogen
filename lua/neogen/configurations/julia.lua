@@ -41,6 +41,7 @@ return {
                     extract = function(node)
                         local results = {}
 
+                        local field = { retrieve = "all", node_type = "typed_expression", extract = true }
                         local tree = {
                             -- Get the name of the struct
                             {
@@ -63,12 +64,9 @@ return {
                                     },
                                 },
                             },
-                            -- Fields
-                            {
-                                retrieve = "all",
-                                node_type = "typed_expression",
-                                extract = true,
-                            },
+                            -- Grammars expose fields directly or inside the struct's body block.
+                            field,
+                            { retrieve = "first", node_type = "block", subtree = { field } },
                         }
                         local nodes = nodes_utils:matching_nodes_from(node, tree)
                         results = process_typed_parameters(nodes, results)
@@ -164,18 +162,11 @@ return {
                                         node_type = "typed_expression",
                                         extract = true,
                                     },
-                                    -- Optional parameters
+                                    -- Match the left operand only. A default value can itself be an identifier.
                                     {
                                         retrieve = "all",
-                                        node_type = "named_argument",
-                                        subtree = {
-                                            { retrieve = "all", node_type = "typed_expression", extract = true },
-                                        },
-                                    },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "named_argument",
-                                        subtree = { { retrieve = "all", node_type = "identifier", extract = true } },
+                                        node_type = "assignment|named_argument",
+                                        subtree = { { position = 1, extract = true, as = "optional_parameter" } },
                                     },
                                     -- Splat parameters
                                     {
@@ -199,6 +190,12 @@ return {
                             },
                         }
                         local nodes = nodes_utils:matching_nodes_from(node, tree)
+
+                        for _, parameter in ipairs(nodes.optional_parameter or {}) do
+                            local kind = parameter:type()
+                            nodes[kind] = nodes[kind] or {}
+                            table.insert(nodes[kind], parameter)
+                        end
 
                         -- Add table with {params, types}
                         results = process_typed_parameters(nodes, results)

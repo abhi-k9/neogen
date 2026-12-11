@@ -2,16 +2,16 @@
 
 ## Run the checkout
 
-Use Git, Make, a C compiler, and Neovim. The fork's test matrix uses Neovim 0.10.0. The first run downloads two pinned test dependencies and compiles the Tree-sitter parsers used by the suite.
+Use Git, Make, a C compiler, the Tree-sitter CLI (CI uses 0.26.3), and Neovim 0.12 or later. CI tests the minimum supported release, 0.12.0.
 
 ```sh
 git clone https://github.com/abhi-k9/neogen.git
 cd neogen
-nvim --headless -u tests/minimal_init.lua -c 'TSInstallSync python lua julia java php' -c 'qa!'
+nvim -l tests/install_parsers.lua
 make test
 ```
 
-The test init adds this checkout to Neovim's runtime path, loads Plenary and nvim-treesitter from Neovim's cache, and enables the built-in snippet engine. The compiled parsers live under `neogen/parsers-v0.10.0` in Neovim's data directory so the installer and each test process can find them. To reuse existing dependency checkouts, set `PLENARY_DIRECTORY` and `NVIM_TREESITTER_DIRECTORY` to their paths. Use the revisions listed in [the test init](tests/minimal_init.lua).
+Neovim supplies the Lua parser. The installer builds the other test grammars under `neogen/test-parsers` in Neovim's data directory. The test init loads the checkout, enables built-in snippets, and downloads Plenary v0.1.4 into Neovim's cache on first use. Set `PLENARY_DIRECTORY` to reuse an existing Plenary checkout.
 
 To try a change, start a fresh editor from the repository root.
 
@@ -41,7 +41,7 @@ The language specs create a scratch buffer, put the cursor at each `|cursor|` ma
 nvim --headless --noplugin -u tests/minimal_init.lua -c "lua require('plenary.busted').run('tests/neogen/lua_emmylua_spec.lua')"
 ```
 
-Run `make test` for the full suite. When introducing a spec for a new parser, add its name to the parser installation step in [the test workflow](.github/workflows/test.yml) and the setup command above.
+Run `make test` for the full suite. When introducing a spec for a new parser, pin its grammar in [the parser installer](tests/install_parsers.lua) and rerun the setup command.
 
 The test workflow runs the suite on Linux and Windows for pull requests and pushes to `main` that change code, tests, or the test build. CI reuses compiled parsers across runs. macOS runs weekly and can also be started from **Actions → test → Run workflow**.
 
