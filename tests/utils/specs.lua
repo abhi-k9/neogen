@@ -1,4 +1,3 @@
-local textmate = require("tests.utils.textmate")
 local neogen = require("neogen")
 
 local M = {}
@@ -7,41 +6,35 @@ local M = {}
 ---@param source string Buffer contents with |cursor| marking each generation site.
 ---@param filetype string Buffer filetype.
 ---@param neogen_opts table? Custom Neogen opts passed during generate command.
----@return string? # The same source code, after calling neogen.
+---@return string # The same source code, after calling neogen.
 function M.make_docstring(source, filetype, neogen_opts)
-    local result = textmate.extract_cursors(source)
-
-    if not result then
-        vim.notify(
-            string.format("Source\n\n%s\n\nwas not parsable. Does it have a |cursor| defined?", source),
-            vim.log.levels.ERROR
-        )
-
-        return nil
+    local lines = vim.split(source, "\n", { plain = true })
+    local cursors = {}
+    for row, line in ipairs(lines) do
+        -- Neovim takes one-based rows and zero-based byte columns. Remove each
+        -- marker before locating the next one so earlier markers don't shift it.
+        local first, last = line:find("|cursor|", 1, true)
+        while first do
+            table.insert(cursors, { row, first - 1 })
+            line = line:sub(1, first - 1) .. line:sub(last + 1)
+            first, last = line:find("|cursor|", first, true)
+        end
+        lines[row] = line
     end
-
-    local cursors, code = unpack(result)
+    assert(#cursors > 0, "Expected at least one |cursor| marker in the fixture")
 
     local buffer = vim.api.nvim_create_buf(true, true)
     vim.bo[buffer].filetype = filetype
     vim.cmd.buffer(buffer)
-    local window = vim.fn.win_getid() -- We just created the buffer so the current window works
+    vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
 
-    local strict_indexing = false
-    vim.api.nvim_buf_set_lines(buffer, 0, -1, strict_indexing, vim.fn.split(code, "\n"))
-
-    -- IMPORTANT: Because we are adding docstrings in the buffer, we must start
-    -- from the bottom docstring up. Otherwise the row/column positions of the
-    -- next `cursor` in `cursors` will be out of date.
+    -- Work upwards so each new docstring leaves the remaining cursor positions intact.
     for index = #cursors, 1, -1 do
-        local cursor = cursors[index]
-        vim.api.nvim_win_set_cursor(window, cursor)
-
-        neogen_opts = vim.tbl_deep_extend("force", { snippet_engine = "nvim" }, neogen_opts or {})
+        vim.api.nvim_win_set_cursor(0, cursors[index])
         neogen.generate(neogen_opts)
     end
 
-    return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, strict_indexing), "\n")
+    return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n")
 end
 
 return M

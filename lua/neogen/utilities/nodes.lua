@@ -1,25 +1,15 @@
-local helpers = require("neogen.utilities.helpers")
 return {
     --- Get a list of child nodes that match the provided node name
     --- @param _ any
     --- @param parent TSNode the parent's node
-    --- @param node_type? string the node type to search for (if multiple childrens, separate each one with "|")
+    --- @param node_type? string Node names separated by "|". Omit to select all named children.
     --- @return table a table of nodes that matched the name
     matching_child_nodes = function(_, parent, node_type)
         local results = {}
-        -- Return all nodes if there is no node name
-        if not node_type then
-            for child in parent:iter_children() do
-                if child:named() then
-                    table.insert(results, child)
-                end
-            end
-        else
-            local types = helpers.split(node_type, "|", true)
-            for child in parent:iter_children() do
-                if vim.tbl_contains(types, child:type()) then
-                    table.insert(results, child)
-                end
+        local types = node_type and vim.split(node_type, "|", { plain = true })
+        for child in parent:iter_children() do
+            if (types and vim.tbl_contains(types, child:type())) or (not types and child:named()) then
+                table.insert(results, child)
             end
         end
 
@@ -69,23 +59,22 @@ return {
                 "Supported nodes matching: all|first"
             )
 
-            -- Match all child nodes of the parent node
-            local matched = self:matching_child_nodes(parent, subtree.node_type)
-
-            -- Position is one-based within the filtered children (all named children if no type was given).
-            if not subtree.retrieve then
-                assert(type(subtree.position) == "number", "please require position if retrieve is nil")
-                matched = { matched[subtree.position] }
-            end
-
+            local matched
             if subtree.recursive then
                 local first = subtree.retrieve == "first"
                 matched = self:recursive_find(parent, subtree.node_type, { first = first })
+            else
+                matched = self:matching_child_nodes(parent, subtree.node_type)
+                -- Position is one-based within the filtered direct children.
+                if not subtree.retrieve then
+                    assert(type(subtree.position) == "number", "please require position if retrieve is nil")
+                    matched = { matched[subtree.position] }
+                end
             end
 
             for _, child in pairs(matched) do
                 if subtree.extract then
-                    local name = subtree.as and subtree.as or (subtree.node_type or "_")
+                    local name = subtree.as or subtree.node_type or "_"
                     if not result[name] then
                         result[name] = {}
                     end

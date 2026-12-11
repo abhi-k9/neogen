@@ -14,7 +14,7 @@ local function_tree = {
                 retrieve = "all",
                 node_type = "formal_parameter",
                 subtree = {
-                    { retrieve = "all", node_type = "identifier", extract = true },
+                    { retrieve = "all", node_type = "identifier", extract = true, as = i.Parameter },
                 },
             },
         },
@@ -23,7 +23,7 @@ local function_tree = {
         retrieve = "all",
         node_type = "throws",
         subtree = {
-            { retrieve = "all", node_type = "type_identifier", extract = true, as = "throw_statement" },
+            { retrieve = "all", node_type = "type_identifier", extract = true, as = i.Throw },
         },
     },
     {
@@ -53,6 +53,21 @@ local function_tree = {
     },
 }
 
+local function extract_function(node)
+    local nodes = nodes_utils:matching_nodes_from(node, function_tree)
+    if node:type() == "constructor_declaration" then
+        nodes[i.Return] = nil
+    end
+    return extractors:extract_from_matched(nodes)
+end
+
+local function extract_class(node)
+    local nodes = nodes_utils:matching_nodes_from(node, {
+        { retrieve = "all", node_type = "identifier", extract = true, as = i.ClassName },
+    })
+    return extractors:extract_from_matched(nodes)
+end
+
 return {
     parent = {
         class = { "class_declaration", "interface_declaration", "record_declaration" },
@@ -61,86 +76,15 @@ return {
     },
 
     data = {
+        -- Separate rule keys let users override one declaration without affecting the others.
         func = {
-            ["constructor_declaration"] = {
-                ["0"] = {
-                    extract = function(node)
-                        local results = {}
-                        local tree = function_tree
-
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local res = extractors:extract_from_matched(nodes)
-
-                        results.throw_statement = res.throw_statement
-                        results.parameters = res.identifier
-                        return results
-                    end,
-                },
-            },
-            ["method_declaration"] = {
-                ["0"] = {
-                    extract = function(node)
-                        local results = {}
-                        local tree = function_tree
-
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local res = extractors:extract_from_matched(nodes)
-
-                        results.parameters = res.identifier
-                        if res.throws then
-                            results.throw_statement = res.throws
-                        else
-                            results.throw_statement = res.throw_statement
-                        end
-                        results.return_statement = res.return_statement
-                        return results
-                    end,
-                },
-            },
+            constructor_declaration = { ["0"] = { extract = extract_function } },
+            method_declaration = { ["0"] = { extract = extract_function } },
         },
         class = {
-            ["class_declaration"] = {
-                ["0"] = {
-                    extract = function(node)
-                        local results = {}
-                        local tree = { { retrieve = "all", node_type = "identifier", extract = true } }
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local res = extractors:extract_from_matched(nodes)
-
-                        return {
-                            [i.ClassName] = res.identifier
-                        }
-                    end,
-                },
-            },
-            ["interface_declaration"] = {
-                ["0"] = {
-                    extract = function(node)
-                        local results = {}
-                        local tree = { { retrieve = "all", node_type = "identifier", extract = true } }
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local res = extractors:extract_from_matched(nodes)
-
-                        return {
-                            [i.ClassName] = res.identifier
-                        }
-                    end,
-                },
-            },
-            ["record_declaration"] = {
-                ["0"] = {
-                    extract = function(node)
-                        local results = {}
-                        local tree = { { retrieve = "all", node_type = "identifier", extract = true } }
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local res = extractors:extract_from_matched(nodes)
-
-                        return {
-                            [i.ClassName] = res.identifier
-                        }
-                    end,
-                },
-            },
+            class_declaration = { ["0"] = { extract = extract_class } },
+            interface_declaration = { ["0"] = { extract = extract_class } },
+            record_declaration = { ["0"] = { extract = extract_class } },
         },
         type = {
             ["field_declaration|enum_constant|formal_parameter"] = {

@@ -60,7 +60,6 @@ return {
                         if res.return_statement[1] == "void" then
                             res.return_statement = nil
                         end
-                        res.identifier = res["_"]
                         return res
                     end,
                 },
@@ -86,9 +85,7 @@ return {
                             },
                         }
                         local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local res = extractors:extract_from_matched(nodes)
-                        res.identifier = res["_"]
-                        return res
+                        return extractors:extract_from_matched(nodes)
                     end,
                 },
             },

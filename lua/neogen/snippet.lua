@@ -1,5 +1,5 @@
 local notify = require("neogen.utilities.helpers").notify
-local conf = require("neogen.config").get()
+local config = require("neogen.config")
 
 ---
 --- To use a snippet engine, pass the option into neogen setup:
@@ -51,6 +51,7 @@ end
 ---@return string[] LSP snippet lines
 ---@private
 snippet.to_snippet = function(template, marks, pos)
+    local enable_placeholders = config.get().enable_placeholders
     local lines = {}
     local index = 1
     for r, line in ipairs(template) do
@@ -60,7 +61,7 @@ snippet.to_snippet = function(template, marks, pos)
             local mark = marks[index]
             -- Slice before escaping. Added backslashes would shift later byte offsets.
             table.insert(parts, escape_text(line:sub(start, mark.col)))
-            if mark.text and conf.enable_placeholders then
+            if mark.text and enable_placeholders then
                 table.insert(parts, ("${%d:%s}"):format(index, escape_text(mark.text)))
             else
                 table.insert(parts, "$" .. index)
@@ -101,7 +102,7 @@ snippet.engines.luasnip = function(snip, pos)
                 -- for highlighting the placeholders
                 [types.insertNode] = {
                     -- when outside placeholder, but in snippet
-                    passive = { hl_group = conf.placeholders_hl },
+                    passive = { hl_group = config.get().placeholders_hl },
                 },
             },
             -- prevent mixing styles
@@ -109,6 +110,14 @@ snippet.engines.luasnip = function(snip, pos)
         }),
         { pos = pos }
     )
+end
+
+-- These engines expand at the cursor. The snippet already includes indentation,
+-- so start at column zero on an empty line above the declaration.
+local function prepare_line(pos)
+    local row = pos[1]
+    vim.api.nvim_buf_set_lines(0, row, row, true, { "" })
+    vim.api.nvim_win_set_cursor(0, { row + 1, 0 })
 end
 
 --- Expand snippet for snippy engine
@@ -121,9 +130,7 @@ snippet.engines.snippy = function(snip, pos)
         notify("Snippy not found, aborting...", vim.log.levels.ERROR)
         return
     end
-    local row, _ = unpack(pos)
-    vim.api.nvim_buf_set_lines(0, row, row, true, { "" }) -- snippy will change `row`
-    vim.api.nvim_win_set_cursor(0, { row + 1, 0 })        -- `snip` already has indent so we should ignore `col`
+    prepare_line(pos)
     snippy.expand_snippet({ body = snip })
 end
 
@@ -137,11 +144,8 @@ snippet.engines.vsnip = function(snip, pos)
         notify("Vsnip not found, aborting...", vim.log.levels.ERROR)
         return
     end
-    local row, _ = unpack(pos)
-    vim.api.nvim_buf_set_lines(0, row, row, true, { "" }) -- vsnip will change `row`
-    vim.api.nvim_win_set_cursor(0, { row + 1, 0 })        -- `snip` already has indent so we should ignore `col`
-    snip = table.concat(snip, "\n")                       -- vsnip expects on string instead of a list/table of lines
-    vim.fn["vsnip#anonymous"](snip)
+    prepare_line(pos)
+    vim.fn["vsnip#anonymous"](table.concat(snip, "\n"))
 end
 
 --- Expand snippet for vim.snippet engine
@@ -149,11 +153,8 @@ end
 ---@param pos table a tuple of row, col
 ---@private
 snippet.engines.nvim = function(snip, pos)
-    local row, _ = unpack(pos)
-    vim.api.nvim_buf_set_lines(0, row, row, true, { "" })
-    vim.api.nvim_win_set_cursor(0, { row + 1, 0 })
-    snip = table.concat(snip, "\n")
-    vim.snippet.expand(snip)
+    prepare_line(pos)
+    vim.snippet.expand(table.concat(snip, "\n"))
 end
 
 --- Expand snippet for mini.snippets engine
@@ -167,9 +168,7 @@ snippet.engines.mini = function(snip, pos)
         return
     end
 
-    local row = pos[1]
-    vim.api.nvim_buf_set_lines(0, row, row, true, { "" })
-    vim.api.nvim_win_set_cursor(0, { row + 1, 0 })
+    prepare_line(pos)
     -- Use user configured `insert` method but fall back to default
     local insert = MiniSnippets.config.expand.insert or MiniSnippets.default_insert
     insert({ body = snip })

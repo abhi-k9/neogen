@@ -55,13 +55,6 @@ mark.add_mark = function(self, pos)
     return id
 end
 
---- Get how many marks are created
----@return number
----@private
-mark.mark_len = function(self)
-    return #self.ids
-end
-
 mark.get_range_mark = function(self)
     local d = api.nvim_buf_get_extmark_by_id(self.bufnr, ns, self.range_id, { details = true })
     local row, col, end_row, end_col = d[1], d[2], d[3].end_row, d[3].end_col

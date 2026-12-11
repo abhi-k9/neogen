@@ -1,7 +1,5 @@
-local helpers = require("neogen.utilities.helpers")
-local notify = helpers.notify
-
-local conf = require("neogen.config").get()
+local notify = require("neogen.utilities.helpers").notify
+local config = require("neogen.config")
 local granulator = require("neogen.granulator")
 
 local mark = require("neogen.mark")
@@ -10,12 +8,11 @@ local default_locator = require("neogen.locators.default")
 local snippet = require("neogen.snippet")
 local JUMP_TEXT = "$1"
 local ANY_TYPE = "any"
-local all_types_map, reverse_type_map, populated_filetypes = {}, {}, {}
 
 -- Templates identify the extracted item. Users configure placeholder text by role.
 local function todo_text(type)
     local i = require("neogen.types.template").item
-    local todo = conf.placeholders_text
+    local todo = config.get().placeholders_text
     return ({
         [i.Tparam] = todo["tparam"],
         [i.Parameter] = todo["parameter"],
@@ -37,27 +34,6 @@ local function todo_text(type)
     })[type] or todo["description"]
 end
 
---- Index both directions for an unqualified :Neogen call. The locator needs node
---- names, then the extractor needs the annotation type for the selected node.
----@param filetype string
----@param language any
-local function populate_filetype(filetype, language)
-    for lang_type, set in pairs(language.parent) do
-        if all_types_map[filetype] == nil then
-            all_types_map[filetype] = {}
-        end
-
-        if reverse_type_map[filetype] == nil then
-            reverse_type_map[filetype] = {}
-        end
-
-        for _, v in ipairs(set) do
-            table.insert(all_types_map[filetype], v)
-            reverse_type_map[filetype][v] = lang_type
-        end
-    end
-end
-
 -- Resolve both the declaration and the annotation type that selects its extraction rules.
 local function get_parent_node(filetype, node_type, language)
     local parser_name = vim.treesitter.language.get_lang(filetype)
@@ -69,8 +45,6 @@ local function get_parent_node(filetype, node_type, language)
     local tstree = parser:parse()[1]
     local tree = tstree:root()
     local current_node = vim.treesitter.get_node({ ignore_injections = false })
-    local match_any = node_type == ANY_TYPE
-    local target_node, target_type
     local locator = language.locator or default_locator
 
     -- Locators receive both the node under the cursor and the host tree root.
@@ -81,23 +55,21 @@ local function get_parent_node(filetype, node_type, language)
         }, type)
     end
 
-    if match_any then
-        -- Build the index lazily because explicit type requests already know their candidate nodes.
-        if populated_filetypes[filetype] == nil then
-            populate_filetype(filetype, language)
-            populated_filetypes[filetype] = true
-        end
-
-        target_node = get_node(all_types_map[filetype])
-
-        -- For example, map a Lua function_declaration back to the "func" configuration.
-        target_type = target_node and reverse_type_map[filetype][target_node:type()]
-    else
-        target_node = get_node(language.parent[node_type])
-        target_type = node_type
+    if node_type ~= ANY_TYPE then
+        return get_node(language.parent[node_type]), node_type
     end
 
-    return target_node, target_type
+    -- An unqualified :Neogen needs every candidate and its annotation type.
+    -- Build these from the current rules because setup() can replace a language.
+    local candidates, annotation_types = {}, {}
+    for annotation, names in pairs(language.parent) do
+        for _, name in ipairs(names) do
+            table.insert(candidates, name)
+            annotation_types[name] = annotation
+        end
+    end
+    local target = get_node(candidates)
+    return target, target and annotation_types[target:type()]
 end
 
 --- Generates the prefix according to `template` options.
@@ -119,7 +91,7 @@ end
 local function get_place_pos(parent, position, append, typ)
     local row, col
     -- You can use a custom position placement
-    if position and type(position) == "function" then
+    if type(position) == "function" then
         row, col = position(parent, typ)
     end
 
@@ -139,11 +111,9 @@ local function get_place_pos(parent, position, append, typ)
     if append.position == "after" and not vim.tbl_contains(append.disabled or {}, typ) then
         local child_node = nodes:matching_child_nodes(parent, append.child_name)[1]
         if not child_node and append.fallback then
-            local fallback = nodes:matching_child_nodes(parent, append.fallback)[1]
-            if fallback then
-                row, col = fallback:range()
-            end
-        else
+            child_node = nodes:matching_child_nodes(parent, append.fallback)[1]
+        end
+        if child_node then
             row, col = child_node:range()
         end
     end
@@ -248,6 +218,7 @@ return setmetatable({}, {
             notify("No filetype detected", vim.log.levels.WARN)
             return
         end
+        local conf = config.get()
         local language = conf.languages[filetype]
         if not language then
             notify("Language " .. filetype .. " not supported.", vim.log.levels.WARN)
@@ -286,8 +257,10 @@ return setmetatable({}, {
         end
 
         local data = granulator(parent_node, language.data[node_type])
+        if not data then
+            return
+        end
 
-        -- Will try to generate the documentation from a template and the data found from the granulator
         local row, template_content, default_text =
             generate_content(parent_node, data, template, node_type, annotation_convention[filetype])
 
@@ -307,45 +280,35 @@ return setmetatable({}, {
             table.insert(content, insert)
 
             -- Keep scanning the original line, where marker offsets still exist.
-            while true do
+            while input_after_comment do
                 local s, e = string.find(line, pattern, last_col + 1)
                 if not s then
                     break
                 end
-                if input_after_comment then
-                    len = len + s - last_col - 1
-                    local m = { row = row + r - 1, col = len - 1 }
-                    table.insert(marks_pos, m)
-                    m.text = default_text[#marks_pos]
-                end
+                len = len + s - last_col - 1
+                table.insert(marks_pos, { row = row + r - 1, col = len - 1, text = default_text[#marks_pos + 1] })
                 last_col = e
             end
         end
 
-        if return_snippet then
-            -- User just wants the snippet, so we give him the snippet plus placement informations
-            local generated_snippet = snippet.to_snippet(content, marks_pos, { row, 0 })
-            return generated_snippet, row
-        end
-
         local snippet_engine = conf.snippet_engine
-        if snippet_engine then
-            -- User want to use a snippet engine instead of native handling
-            local engines = snippet.engines
-            if not engines[snippet_engine] then
+        if return_snippet or snippet_engine then
+            local pos = { row, 0 }
+            local lines = snippet.to_snippet(content, marks_pos, pos)
+            if return_snippet then
+                return lines, row
+            end
+
+            local expand = snippet.engines[snippet_engine]
+            if not expand then
                 notify(string.format("Snippet engine '%s' not supported", snippet_engine), vim.log.levels.ERROR)
                 return
             end
-
-            -- Converts the content to a lsp compatible snippet
-            local generated_snippet = snippet.to_snippet(content, marks_pos, { row, 0 })
-            -- Calls the snippet expand function for required snippet engine
-            engines[snippet_engine](generated_snippet, { row, 0 })
+            expand(lines, pos)
             return
         end
 
-        -- We use default marks for jumping between annotations
-        -- Append content to row
+        -- Without a snippet engine, Neogen tracks its own jump targets.
         vim.api.nvim_buf_set_lines(0, row, row, true, content)
 
         if #marks_pos > 0 then

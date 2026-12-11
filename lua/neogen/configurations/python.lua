@@ -12,32 +12,6 @@ local parent = {
     type = { "expression_statement" },
 }
 
-
---- Check `node` for the first parent matching `type_name`.
----
---- This function is *inclusive*. It tests `node` before checking any parent so
---- `node` is a possible return value.
----
----@param node TSNode A tree-sitter node to check for some parent.
----@param type_name string The tree-sitter type to check. e.g. `"function_definition"`.
----@return TSNode? # The found node, if any.
-local get_nearest_parent = function(node, type_name)
-    local current = node
-
-    while current ~= nil
-    do
-        if current:type() == type_name
-        then
-            return current
-        end
-
-        current = current:parent()
-    end
-
-    return nil
-end
-
-
 --- Keep the first raise node for each exception type.
 ---
 ---@param nodes table<string, TSNode[]> The nodes to simplify / reduce.
@@ -62,71 +36,40 @@ local deduplicate_throw_nodes = function(nodes)
     nodes[i.Throw] = output
 end
 
---- Modify `nodes` if the found return(s) are **all** bare-returns.
----
---- A bare-return is used to return early from a function and aren't meant to be
---- assigned so they should not be included in docstring output.
----
---- If at least one return is not a bare-return then this function does nothing.
----
----@param nodes table<string, TSNode[]>
-local validate_bare_returns = function(nodes)
-    local return_nodes = nodes[i.Return]
-    local has_data = false
+-- A generator documents yields. For other functions, ignore bare exits and
+-- values returned by nested functions when deciding whether to show Returns.
+local function value_returns(nodes, declaration)
+    if nodes[i.Yield] or not nodes[i.Return] then
+        return
+    end
 
-    for _, node in pairs(return_nodes) do
-        if node:child_count() > 1
-        then
-            has_data = true
+    local returns = {}
+    for _, node in ipairs(nodes[i.Return]) do
+        if node:child_count() > 1 and locator({ current = node }, parent.func) == declaration then
+            table.insert(returns, node)
         end
     end
-
-    if not has_data
-    then
-        nodes[i.Return] = nil
+    if #returns > 0 then
+        return returns
     end
 end
 
+-- Typed *args and **kwargs wrap the identifier in a splat node. Keep the
+-- whole node so the annotation includes the stars.
+local typed_parameter = {
+    {
+        retrieve = "all",
+        node_type = "identifier|list_splat_pattern|dictionary_splat_pattern",
+        extract = true,
+        as = i.Parameter,
+    },
+    { retrieve = "all", node_type = "type", extract = true, as = i.Type },
+}
 
---- Check if any of ``nodes`` has ``parent`` as a direct function parent.
----
----@param nodes table<string, TSNode[]>
----    The extracted tree-sitter Return nodes to consider. If at least one
----    found return has `parent` then this function does nothing. But if
----    no `parent` is found then neogen ignores return annotations.
----@param parent TSNode
----    The direct function to check for. If there is any function_definition
----    between each node in `nodes` and this `parent` then we consider that node
----    "ignorable".
-local validate_direct_returns = function(nodes, parent)
-    local return_nodes = nodes[i.Return]
-
-    for _, node in pairs(return_nodes) do
-        if get_nearest_parent(node, "function_definition") == parent
-        then
-            return
-        end
-    end
-
-    nodes[i.Return] = nil
+local function extract_typed_parameter(node)
+    local parts = nodes_utils:matching_nodes_from(node, typed_parameter)
+    return extractors:extract_from_matched(parts)
 end
-
-
---- Remove `i.Return` details from `nodes` if a Python generator was found.
----
---- If there is at least one `yield` found, Python converts the function to a generator.
----
---- In which case, any `return` statement no longer actually functions as an
---- actual "Returns:" docstring block so we need to strip them.
----
----@param nodes table
-local validate_yield_nodes = function(nodes)
-    if nodes[i.Yield] ~= nil and nodes[i.Return] ~= nil
-    then
-        nodes[i.Return] = nil
-    end
-end
-
 
 return {
     -- Search for these nodes
@@ -177,7 +120,7 @@ return {
                                         retrieve = "first",
                                         node_type = "dictionary_splat_pattern",
                                         extract = true,
-                                        as = i.ArbitraryArgs,
+                                        as = i.Kwargs,
                                     },
                                 },
                             },
@@ -256,41 +199,19 @@ return {
                             },
                         }
                         local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local temp = {}
-                        if nodes[i.Tparam] then
-                            temp[i.Tparam] = {}
-                            for _, n in pairs(nodes[i.Tparam]) do
-                                local type_subtree = {
-                                    { retrieve = "all", node_type = "identifier", extract = true, as = i.Parameter },
-                                    { retrieve = "all", node_type = "type",       extract = true, as = i.Type },
-                                }
-                                local typed_parameters = nodes_utils:matching_nodes_from(n, type_subtree)
-                                typed_parameters = extractors:extract_from_matched(typed_parameters)
-                                table.insert(temp[i.Tparam], typed_parameters)
-                            end
-                        end
-
-                        if nodes[i.Return] then
-                            validate_direct_returns(nodes, node)
-                        end
-
-                        if nodes[i.Return] then
-                            validate_bare_returns(nodes)
-                        end
-
-                        validate_yield_nodes(nodes)
-
+                        nodes[i.Return] = value_returns(nodes, node)
                         deduplicate_throw_nodes(nodes)
 
+                        -- Typed parameters need a name/type pair instead of the full source text.
+                        local typed = nodes[i.Tparam]
+                        nodes[i.Tparam] = nil
                         local res = extractors:extract_from_matched(nodes)
-                        res[i.Tparam] = temp[i.Tparam]
+                        if typed then
+                            res[i.Tparam] = vim.tbl_map(extract_typed_parameter, typed)
+                        end
 
-                        -- Return type hints takes precedence over all other types for generating template
-                        if res[i.ReturnTypeHint] then
-                            res[i.HasReturn] = nil
-                            if res[i.ReturnTypeHint][1] == "None" then
-                                res[i.ReturnTypeHint] = nil
-                            end
+                        if res[i.ReturnTypeHint] and res[i.ReturnTypeHint][1] == "None" then
+                            res[i.ReturnTypeHint] = nil
                         end
 
                         -- Check if the function is inside a class
@@ -316,37 +237,22 @@ return {
                             end
                         end
 
-                        -- The Has* items contain one entry per section. This lets a template emit
-                        -- one heading even when the section has several parameters or exceptions.
-                        local results = helpers.copy({
-                            [i.HasParameter] = function(t)
-                                return (t[i.Parameter] or t[i.Tparam]) and { true }
-                            end,
-                            [i.HasReturn] = function(t)
-                                return (not t[i.Yield] and (t[i.ReturnTypeHint] or t[i.Return]) and { true })
-                            end,
-                            [i.HasThrow] = function(t)
-                                return t[i.Throw] and { true }
-                            end,
-                            [i.Type] = true,
-                            [i.Parameter] = true,
-                            [i.Return] = true,
-                            [i.ReturnTypeHint] = true,
-                            [i.HasYield] = function(t)
-                                return t[i.Yield] and { true }
-                            end,
-                            [i.ArbitraryArgs] = true,
-                            [i.Kwargs] = true,
-                            [i.Throw] = true,
-                            [i.Tparam] = true,
-                        }, res) or {}
-
-                        -- Removes generation for returns that are not typed
-                        if results[i.ReturnTypeHint] then
-                            results[i.Return] = nil
+                        -- An explicit return type takes precedence over an inferred return.
+                        if res[i.ReturnTypeHint] then
+                            res[i.Return] = nil
                         end
 
-                        return results
+                        -- Each flag produces one heading regardless of the number of entries.
+                        local params = res[i.Parameter] or res[i.Tparam] or res[i.ArbitraryArgs] or res[i.Kwargs]
+                        res[i.HasParameter] = params and { true }
+                        res[i.HasThrow] = res[i.Throw] and { true }
+                        if res[i.Yield] then
+                            res[i.HasYield] = { true }
+                            res[i.Yield] = nil
+                        elseif res[i.ReturnTypeHint] or res[i.Return] then
+                            res[i.HasReturn] = { true }
+                        end
+                        return res
                     end,
                 },
             },
@@ -460,18 +366,9 @@ return {
                 },
             },
         },
-        type = {
-            ["0"] = {
-                extract = function()
-                    return {}
-                end,
-            },
-        },
+        -- Type annotations use the template's empty-data fallback.
+        type = {},
     },
-    -- Use default granulator and generator
-    locator = nil,
-    granulator = nil,
-    generator = nil,
     template = template
         :config({
             position = function(node, type)

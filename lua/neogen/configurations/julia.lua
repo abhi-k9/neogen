@@ -87,9 +87,7 @@ return {
                         end
 
                         results.signature = { signature }
-                        results[i.HasParameter] = (res.typed_expression or res.identifier) and { true } or nil
-                        results[i.Type] = res.type
-                        results[i.Parameter] = res.identifier or nil
+                        results[i.HasParameter] = res.typed_expression and { true }
 
                         return results
                     end,
@@ -209,16 +207,11 @@ return {
                             signature = res.f_name[1] .. "()"
                         end
 
-                        results[i.HasParameter] = (res.typed_expression or res.identifier) and { true } or nil
-                        results[i.Type] = res.type
+                        results[i.HasParameter] = (res.typed_expression or res.identifier) and { true }
                         results.signature = { signature }
-                        results.params = res.params
                         results[i.Parameter] = res.identifier
                         results[i.Return] = res.return_statement
-                        results[i.ReturnTypeHint] = res[i.ReturnTypeHint]
-                        results[i.HasReturn] = (res.return_statement or res.anonymous_return or res[i.ReturnTypeHint]) and
-                            { true }
-                            or nil
+                        results[i.HasReturn] = res.return_statement and { true }
 
                         return results
                     end,
@@ -226,11 +219,6 @@ return {
             },
         },
     },
-
-    -- Use default granulator and generator
-    locator = nil,
-    granulator = nil,
-    generator = nil,
 
     template = template:add_default_annotation("julia"),
 }
