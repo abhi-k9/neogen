@@ -1,4 +1,5 @@
 local neogen = require("neogen")
+local scratch_buffer = require("tests.utils.specs").scratch_buffer
 
 local function configure(rows, opts, extract)
     local config = opts or {}
@@ -14,9 +15,7 @@ local function configure(rows, opts, extract)
     end
     config.languages = { lua = language }
     neogen.setup(config)
-    vim.cmd("enew!")
-    vim.bo.filetype = "lua"
-    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "function foo(value) end" })
+    scratch_buffer("lua", { "function foo(value) end" })
 end
 
 describe("template rendering", function()

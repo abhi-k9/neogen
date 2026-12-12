@@ -1,4 +1,5 @@
 local neogen = require("neogen")
+local scratch_buffer = require("tests.utils.specs").scratch_buffer
 
 describe("annotation generation", function()
     it("keeps the default annotation convention local to each language", function()
@@ -15,15 +16,13 @@ describe("annotation generation", function()
             { row = 4, col = 7, text = "two" },
         }, { 4, 0 })
         assert.same({ [[\$x\\y:é${1:\$\}\\}${2:two}!]] }, snippet)
-        vim.cmd("enew!")
+        scratch_buffer("", { "" })
         vim.snippet.expand(snippet[1])
         assert.equal([[$x\y:é$}\two!]], vim.api.nvim_get_current_line())
     end)
 
     it("uses the latest placeholder and parent rules after setup runs again", function()
-        vim.cmd("enew!")
-        vim.bo.filetype = "lua"
-        vim.api.nvim_buf_set_lines(0, 0, -1, false, { "local function greet() end" })
+        scratch_buffer("lua", { "local function greet() end" })
         local function first_line()
             local lines = neogen.generate({ return_snippet = true })
             return lines[1]
@@ -43,10 +42,8 @@ describe("annotation generation", function()
     end)
 
     it("leaves the buffer alone when an extraction rule needs a missing child", function()
-        vim.cmd("enew!")
-        vim.bo.filetype = "lua"
         local source = "local function greet() end"
-        vim.api.nvim_buf_set_lines(0, 0, -1, false, { source })
+        scratch_buffer("lua", { source })
         local rule = { extract = function() error("missing child reached the extractor") end }
         neogen.setup({
             languages = {
@@ -59,9 +56,7 @@ describe("annotation generation", function()
 
     it("creates native jump marks for a file annotation before an empty line", function()
         neogen.setup({})
-        vim.cmd("enew!")
-        vim.bo.filetype = "python"
-        vim.api.nvim_buf_set_lines(0, 0, -1, false, { "", "x = 1" })
+        scratch_buffer("python", { "", "x = 1" })
         vim.api.nvim_win_set_cursor(0, { 2, 0 })
         vim.cmd("Neogen file")
         assert.equal('"""', vim.api.nvim_buf_get_lines(0, 0, 1, false)[1])
