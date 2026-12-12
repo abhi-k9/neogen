@@ -12,23 +12,11 @@ Table of contents:
 
 ------------------------------------------------------------------------------
                                                                         *neogen*
-What is Neogen ?
+Neogen generates annotations from the syntax tree of the current buffer.
+It requires Neovim 0.12 or later and a Tree-sitter parser for the language.
+Run `:InspectTree` to check the parsed declaration.
 
-# Abstract~
-
-Neogen requires Neovim 0.12 or later.
-
-Neogen is an extensible and extremely configurable annotation generator for your favorite languages
-
-Want to know what the supported languages are ?
-Check out the up-to-date readme section: https://github.com/abhi-k9/neogen#supported-languages
-
-# Concept~
-
-- Create annotations with one keybind, and jump your cursor in the inserted annotation
-- Defaults for multiple languages and annotation conventions
-- Extremely customizable and extensible
-- Written in lua (and uses Tree-sitter)
+See |neogen-usage| for commands and |neogen-configuration| for defaults.
 
 ------------------------------------------------------------------------------
                                                                 *neogen.setup()*
@@ -43,50 +31,28 @@ Usage ~
 
 ------------------------------------------------------------------------------
                                                                   *neogen-usage*
-Neogen Usage
+Place the cursor in a declaration and run `:Neogen` to annotate the nearest
+supported node. Use a specific type to select an enclosing declaration.
+For example, inside a Python method, `:Neogen func` documents the method
+and `:Neogen class` documents its class.
 
-Neogen will use Treesitter parsing to properly generate annotations.
+Use command completion after `:Neogen ` to see the types for this buffer.
+Depending on the filetype, these can include `func`, `class`, `type`, `file`,
+`property` and `declaration`. See the full list of languages and conventions at
+https://github.com/abhi-k9/neogen#supported-languages
 
-The basic idea is that Neogen will generate annotation to the type you're in.
-For example, if you have a csharp function like (note the cursor position):
-
+With the default setup, use these Insert mode mappings to cycle through
+jump positions. Snippet engines provide their own navigation.
 >
- public class HelloWorld
- {
-     public static void Main(string[] args)
-     {
-         # CURSOR HERE
-         Console.WriteLine("Hello world!");
-         return true;
-     }
-
-     public int someMethod(string str, ref int nm, void* ptr) { return 1; }
-
- }
+ local neogen = require("neogen")
+ vim.keymap.set("i", "<C-l>", neogen.jump_next)
+ vim.keymap.set("i", "<C-h>", neogen.jump_prev)
 <
-
-and you call `:Neogen class`, it will generate the annotation for the upper class:
-
->
- /// <summary>
- /// ...
- /// </summary>
- public class HelloWorld
- {
-<
-
-Currently supported types are `func`, `class`, `type`, `file`.
-Check out the up-to-date readme section: https://github.com/abhi-k9/neogen#supported-languages
-To know the supported types for a certain language
-
-NOTE: `:Neogen` selects the nearest supported node when no type is given.
 
 ------------------------------------------------------------------------------
                                                           *neogen-configuration*
                              `neogen.configuration`
-# Basic configurations~
-
-Neogen provides those defaults, and you can change them to suit your needs
+Pass overrides to `require("neogen").setup()`. The defaults are shown below.
 >lua
   neogen.configuration = {
       -- Enables Neogen capabilities
@@ -123,53 +89,50 @@ Neogen provides those defaults, and you can change them to suit your needs
       placeholders_hl = "DiagnosticHint",
   }
 <
-# Notes~
+# Language settings~
 
-- to configure a language, just add your configurations in the `languages` table.
-  For example, for the `lua` lang:
+Use a filetype key under `languages` to change its default convention.
 >
-   languages = {
-     lua = { -- Configuration here }
-   }
+ require("neogen").setup({
+     languages = {
+         python = { template = { annotation_convention = "numpydoc" } },
+     },
+ })
 <
-  Default configurations for a languages can be found in `lua/neogen/configurations/<your_language>.lua`
-  To use an existing configuration in another file type, you can do like: `cuda = require("neogen.configurations.cpp")` 
-  for your language.
-
- - To know which snippet engines are supported, take a look at |neogen-snippet-integration|.
-   Example: `snippet_engine = "luasnip"`
-
+See |neogen-snippet-integration| for snippet engines and
+|neogen-annotation| for custom templates.
 
 ------------------------------------------------------------------------------
                                                              *neogen.generate()*
                            `neogen.generate`({opts})
-The only function required to use Neogen.
-
-It'll try to find the first parent that matches a certain type.
-For example, if you are inside a function, and called `generate({ type = "func" })`,
-Neogen will go until the start of the function and start annotating for you.
+Generate an annotation using the current buffer and cursor.
 
 Parameters ~
-{opts} `(optional)` `(table)` Optional configs to change default behaviour of generation.
- - {opts.type} `(string, default: "any")` Which type we are trying to use for generating annotations.
-   Currently supported: `any`, `func`, `class`, `type`, `file`
- - {opts.annotation_convention} `(table)` convention to use for generating annotations.
-   This is language specific. For example, `generate({ annotation_convention = { python = 'numpydoc' } })`
-   If no convention is specified for a specific language, it'll use the default annotation convention for the language.
- - {opts.return_snippet} `boolean` Return the snippet without inserting it.
-   On success, returns the LSP snippet lines (`string[]`) and zero-based insertion row.
-   Join the lines with a newline for engines that take a single string.
+{opts} `(optional)` `(table)` Options for this call.
+ - {opts.type} `string` Select an annotation type. Defaults to `"any"`.
+ - {opts.annotation_convention} `table` Override the convention by filetype,
+   for example `{ python = "numpydoc" }`.
+ - {opts.return_snippet} `boolean` Return LSP snippet lines and the zero-based
+   insertion row without editing the buffer. If no annotation applies, the
+   function returns no values.
+>
+ local lines, row = require("neogen").generate({ return_snippet = true })
+ if lines then
+     local snippet = table.concat(lines, "\n")
+     -- Pass snippet and row to your integration.
+ end
+<
 
 ------------------------------------------------------------------------------
                                                                 *neogen-develop*
-Contribute to Neogen
-
-The contributor guide walks through running the checkout, tracing an
-annotation through the source, and testing changes.
+Run the tests and follow a Lua annotation through the source code.
 https://github.com/abhi-k9/neogen/blob/main/CONTRIBUTING.md
 
-The language guide shows how to add a filetype or annotation convention.
+To add a language, start with its parser and a template.
 https://github.com/abhi-k9/neogen/blob/main/docs/adding-languages.md
+
+To customize declaration selection, extraction or placement, see
+https://github.com/abhi-k9/neogen/blob/main/docs/advanced-integration.md
 
 ------------------------------------------------------------------------------
                                                               *neogen-changelog*
@@ -258,51 +221,32 @@ Note: We will only document `major` and `minor` versions, not `patch` ones. (onl
                                                     *neogen-snippet-integration*
                                    `snippet`
 
-To use a snippet engine, pass the option into neogen setup:
+Choose a snippet engine in `setup()` and use its mappings to move through
+the generated placeholders. The `nvim` adapter uses |vim.snippet|.
 >
- require('neogen').setup({
-   snippet_engine = "luasnip",
-   ...
+ require("neogen").setup({
+     snippet_engine = "nvim",
+     placeholders_text = { description = "[description]" },
  })
 <
-Some snippet engines come out of the box bundled with neogen:
-- `"luasnip"` (https://github.com/L3MON4D3/LuaSnip)
-- `"snippy"` (https://github.com/dcampos/nvim-snippy)
-- `"vsnip"` (https://github.com/hrsh7th/vim-vsnip)
-- `"nvim"` (`:h vim.snippet`)
-- `"mini"` (https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-snippets.md)
+Other adapters require the corresponding plugin.
+- `"luasnip"` https://github.com/L3MON4D3/LuaSnip
+- `"snippy"` https://github.com/dcampos/nvim-snippy
+- `"vsnip"` https://github.com/hrsh7th/vim-vsnip
+- `"mini"` https://github.com/nvim-mini/mini.snippets
 
-If you want to customize the placeholders, you can use `placeholders_text` option:
->
- require('neogen').setup({
-   placeholders_text = {
-     ['description'] = "[description]",
-   }
- })
-<
-
-# Add support for snippet engines~
-
-To add support to a snippet engine, go to `lua/neogen/snippet.lua`.
-There's a table called `snippet.engines` that holds functions that will be called
-depending of the snippet engine
-
-Those functions have this signature:
-`snippet_engine_name = function (snip, pos)` where
-- `snip` is a list of LSP snippet lines
-- `pos` is a { row , col } table for placing the snippet
+To use a different engine, call |neogen.generate()| with
+`return_snippet = true`. The returned lines already include indentation.
+Built-in adapters in `lua/neogen/snippet.lua` accept the lines and a
+zero-based `{ row, col }` position.
 
 
 ==============================================================================
 ------------------------------------------------------------------------------
                                                  *neogen-template-configuration*
 
-Each filetype has a template configuration.
-A template configuration is responsible for explicitely adding templates
-corresponding to annotation conventions,
-as well as providing custom configurations in order to be precise about
-how to customize the annotations.
-
+Each filetype selects a default annotation convention and can supply
+alternative templates and a placement callback.
 Type ~
 `(neogen.TemplateConfig)`
 
@@ -318,20 +262,19 @@ Default values:
 # neogen.TemplateConfig~
 
 Class ~
-{neogen.TemplateConfig} see |template_config|
+{neogen.TemplateConfig}
 Fields ~
-{annotation_convention} `(string)` select which annotation convention to use
-{use_default_comment} `(boolean)` Prepend default filetype comment before a annotation
-{append} `(optional)` `(neogen.TemplateConfig.Append)` custom placement of the annotation
-{position} `(fun(node: userdata, type: string): number,number)` Provide an absolute position for the annotation
-  If values are `nil`, use default positioning
+{annotation_convention} `(string)` Name of the default template.
+{use_default_comment} `(boolean)` Prepend the buffer's comment prefix.
+{append} `(optional)` `(neogen.TemplateConfig.Append)` Child-based placement options.
+{position} `(optional)` `(fun(node: TSNode, kind: string): integer?,integer?)` Return nil to use the default placement.
 
 Class ~
 {neogen.TemplateConfig.Append}
-{child_name} `(string)` Which child node to use for appending the annotation
-{fallback} `(string)` Node to fallback if `child_name` is not found
-{position} "'`(after)`'"|"'before'" Place the annotation relative to position with `child_name` or `fallback`
-{disabled} `(optional)` `(table)` Disable custom placement for provided types
+{child_name} `(string)` Child node to use as the insertion point.
+{fallback} `(optional)` `(string)` Alternative child when the first one is absent.
+{position} `(string)` Set to `"after"` to insert at the start of the selected child.
+{disabled} `(optional)` `(string[])` Annotation types that use standard placement.
 
 For example, Python uses the start of the definition's body for docstrings.
 A position callback returns the zero-based insertion row and indentation column.
@@ -346,87 +289,43 @@ A position callback returns the zero-based insertion row and indentation column.
 ------------------------------------------------------------------------------
                                                              *neogen-annotation*
 
-In this section, you'll learn how to create your own annotation convention
-First of all, you need to know an annotation template behaves, with an example:
+A convention is an ordered list of rows. Each row contains an extraction
+key, a format string, and an optional table of rendering options.
 >
- local i = require("neogen.types.template").item
-
- annotation = {
-     { nil, "- $1", { type = { "class", "func" } } },
-     { nil, "- $1", { no_results = true, type = { "class", "func" } } },
-     { nil, "-@module $1", { no_results = true, type = { "file" } } },
-     { nil, "-@author $1", { no_results = true, type = { "file" } } },
-     { nil, "-@license $1", { no_results = true, type = { "file" } } },
-     { nil, "", { no_results = true, type = { "file" } } },
-     { i.Parameter, "-@param %s $1|any" },
-     { i.Vararg, "-@vararg $1|any" },
-     { i.Return, "-@return $1|any" },
-     { i.ClassName, "-@class $1|any" },
-     { i.Type, "-@type $1" },
+ local item = require("neogen.types.template").item
+ local compact = {
+     { nil, "- $1", { no_results = true } },
+     { nil, "- $1" },
+     { item.Parameter, "-@param %s $1|any" },
  }
-<
-- `local i = require("neogen.types.template").item`
-    Contains shared extraction keys such as i.Parameter. Language configurations
-    map Tree-sitter node names to these keys and can also define their own.
-
-- `{ nil, "- $1", { type = { "class", "func" } } }`
-    Here is an item of a annotation convention.
-    It consists of 2 required fields (first and second), and an optional third field
-
-    - The first field is a `string`, or `table`: this item will be used each time there is this node name.
-        If it is `nil`, then it'll not required a node name.
-        If you need a node name, we recommend using the items from `local i`, like so:
-         `{ i.Type, "-@type $1" },`
-        If it's a `table`, it'll be used for more advanced generation:
-        `{ { i.Parameter, i.Type }, "    %s (%s): $1", { required = "typed_parameters", type = { "func" } } },`
-        Means: if there are `Parameters` and `Types` inside a node called `typed_parameters`,
-          these two nodes will be used in the generated line
-
-    - The second item is a `string`, and is the string that'll be written in output.
-        It'll be formatted with some important fields:
-        - `%s` will use the content from the node name
-        - `$1` will be replaced with a cursor position (so that the user can jump to)
-        Example: `{ i.Parameter, "-@param %s $1|any" },` will result in:
-        `-@param hello ` (will a parameter named `hello`)
-
-    - The third item is a `table` (optional), and are the local options for the line.
-        See below (`neogen.AnnotationLine.Opts`) for more information on what is required
-
-Now that you know every field, let's see how we could generate a basic annotation for a python function:
->
- # Desired output:
- def test(param1, param2, param3):
- """
- Parameters
- ----------
- param1:
- param2:
- param3:
- """
- pass
-<
-Will be very simply created with an convention like so:
- local i = require("neogen.types.template").item
-
->
- annotation = {
-     { i.Parameter, "%s: $1", { before_first_item = { "Parameters", "----------" } } },
- }
-<
-We recommend you look into the the content of `neogen/templates` for a list of the default annotation conventions.
-
-Last step, if you want to use your own annotation convention for a language:
-  >
-   require('neogen').setup {
+ require("neogen").setup({
      languages = {
-       python = {
-         template = {
-           annotation_convention = "my_annotation",
-           my_annotation = annotation
-         }
-     }
-   }
-  <
+         lua = {
+             template = { annotation_convention = "compact", compact = compact },
+         },
+     },
+ })
+<
+A nil key supplies a literal line. The first row above applies when the
+extractor has no data, the second when it has data. The third row repeats
+for every parameter. Lua adds the comment prefix before each nonempty line.
+
+In a format string, `%s` inserts a value and `$1` creates a jump target.
+With `input_after_comment = false`, `$1|any` inserts the fallback word `any`.
+Values are substituted after marker processing, so a dollar sign in an
+extracted name stays literal.
+
+For records with several fields, use a list of keys and specify the source
+list with `required`. The following row pairs each name with its type.
+>
+ { { item.Parameter, item.Type }, "%s : %s", {
+     required = item.Tparam,
+     before_first_item = { "Parameters", "----------" },
+     after_each = "    $1",
+ } }
+<
+Each missing field becomes a jump target. See the bundled conventions in
+`lua/neogen/templates/` for more examples.
 
 ------------------------------------------------------------------------------
 # neogen.AnnotationLine~
@@ -434,12 +333,11 @@ Last step, if you want to use your own annotation convention for a language:
 Class ~
 {neogen.AnnotationLine.Opts}
 Fields ~
-{no_results} `(boolean)` If true, will only generate the line if there are no values returned by the configuration
-{type} `(string[])` If specified, will only generate the line for the required types.
-If not specified, will use this line for all types.
-{before_first_item} `(string[])` If specified, will append these lines before the first found item of the configuration
-{after_each} `(string)` If specified, append the line after each found item of the configuration
-{required} `(string)` If specified, is used in if the first field of the table is a `table` (example above)
+{no_results} `(optional)` `(boolean)` Render this literal row when extraction returns an empty table.
+{type} `(optional)` `(string[])` Limit the row to the listed annotation types.
+{before_first_item} `(optional)` `(string[])` Insert these lines once before a nonempty list.
+{after_each} `(optional)` `(string)` Render an additional line after each item.
+{required} `(optional)` `(string)` Name of the list of records used by a multi-field row.
 
 
  vim:tw=78:ts=8:noet:ft=help:norl:

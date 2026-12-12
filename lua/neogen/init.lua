@@ -2,23 +2,11 @@
 ---@toc
 ---@text
 
---- What is Neogen ?
+--- Neogen generates annotations from the syntax tree of the current buffer.
+--- It requires Neovim 0.12 or later and a Tree-sitter parser for the language.
+--- Run `:InspectTree` to check the parsed declaration.
 ---
---- # Abstract~
----
---- Neogen requires Neovim 0.12 or later.
----
---- Neogen is an extensible and extremely configurable annotation generator for your favorite languages
----
---- Want to know what the supported languages are ?
---- Check out the up-to-date readme section: https://github.com/abhi-k9/neogen#supported-languages
----
---- # Concept~
----
---- - Create annotations with one keybind, and jump your cursor in the inserted annotation
---- - Defaults for multiple languages and annotation conventions
---- - Extremely customizable and extensible
---- - Written in lua (and uses Tree-sitter)
+--- See |neogen-usage| for commands and |neogen-configuration| for defaults.
 ---@tag neogen
 ---@toc_entry Neogen's purpose
 -- Requires ===================================================================
@@ -46,66 +34,40 @@ neogen.setup = function(opts)
     end
 end
 
---- Neogen Usage
+--- Place the cursor in a declaration and run `:Neogen` to annotate the nearest
+--- supported node. Use a specific type to select an enclosing declaration.
+--- For example, inside a Python method, `:Neogen func` documents the method
+--- and `:Neogen class` documents its class.
 ---
---- Neogen will use Treesitter parsing to properly generate annotations.
+--- Use command completion after `:Neogen ` to see the types for this buffer.
+--- Depending on the filetype, these can include `func`, `class`, `type`, `file`,
+--- `property` and `declaration`. See the full list of languages and conventions at
+--- https://github.com/abhi-k9/neogen#supported-languages
 ---
---- The basic idea is that Neogen will generate annotation to the type you're in.
---- For example, if you have a csharp function like (note the cursor position):
----
+--- With the default setup, use these Insert mode mappings to cycle through
+--- jump positions. Snippet engines provide their own navigation.
 --- >
----  public class HelloWorld
----  {
----      public static void Main(string[] args)
----      {
----          # CURSOR HERE
----          Console.WriteLine("Hello world!");
----          return true;
----      }
----
----      public int someMethod(string str, ref int nm, void* ptr) { return 1; }
----
----  }
+---  local neogen = require("neogen")
+---  vim.keymap.set("i", "<C-l>", neogen.jump_next)
+---  vim.keymap.set("i", "<C-h>", neogen.jump_prev)
 --- <
----
---- and you call `:Neogen class`, it will generate the annotation for the upper class:
----
---- >
----  /// <summary>
----  /// ...
----  /// </summary>
----  public class HelloWorld
----  {
---- <
----
---- Currently supported types are `func`, `class`, `type`, `file`.
---- Check out the up-to-date readme section: https://github.com/abhi-k9/neogen#supported-languages
---- To know the supported types for a certain language
----
---- NOTE: `:Neogen` selects the nearest supported node when no type is given.
 ---@tag neogen-usage
 ---@toc_entry Usage
 
---- # Basic configurations~
----
---- Neogen provides those defaults, and you can change them to suit your needs
+--- Pass overrides to `require("neogen").setup()`. The defaults are shown below.
 ---@eval return MiniDoc.afterlines_to_code(MiniDoc.current.eval_section)
----@text # Notes~
+---@text # Language settings~
 ---
---- - to configure a language, just add your configurations in the `languages` table.
----   For example, for the `lua` lang:
+--- Use a filetype key under `languages` to change its default convention.
 --- >
----    languages = {
----      lua = { -- Configuration here }
----    }
+---  require("neogen").setup({
+---      languages = {
+---          python = { template = { annotation_convention = "numpydoc" } },
+---      },
+---  })
 --- <
----   Default configurations for a languages can be found in `lua/neogen/configurations/<your_language>.lua`
----   To use an existing configuration in another file type, you can do like: `cuda = require("neogen.configurations.cpp")` 
----   for your language.
----
----  - To know which snippet engines are supported, take a look at |neogen-snippet-integration|.
----    Example: `snippet_engine = "luasnip"`
----
+--- See |neogen-snippet-integration| for snippet engines and
+--- |neogen-annotation| for custom templates.
 ---@toc_entry Configure the setup
 ---@tag neogen-configuration
 neogen.configuration = {
@@ -146,21 +108,22 @@ neogen.configuration = {
 
 -- Basic API ===================================================================
 
---- The only function required to use Neogen.
+--- Generate an annotation using the current buffer and cursor.
 ---
---- It'll try to find the first parent that matches a certain type.
---- For example, if you are inside a function, and called `generate({ type = "func" })`,
---- Neogen will go until the start of the function and start annotating for you.
----
----@param opts? table Optional configs to change default behaviour of generation.
----  - {opts.type} `(string, default: "any")` Which type we are trying to use for generating annotations.
----    Currently supported: `any`, `func`, `class`, `type`, `file`
----  - {opts.annotation_convention} `(table)` convention to use for generating annotations.
----    This is language specific. For example, `generate({ annotation_convention = { python = 'numpydoc' } })`
----    If no convention is specified for a specific language, it'll use the default annotation convention for the language.
----  - {opts.return_snippet} `boolean` Return the snippet without inserting it.
----    On success, returns the LSP snippet lines (`string[]`) and zero-based insertion row.
----    Join the lines with a newline for engines that take a single string.
+---@param opts? table Options for this call.
+---  - {opts.type} `string` Select an annotation type. Defaults to `"any"`.
+---  - {opts.annotation_convention} `table` Override the convention by filetype,
+---    for example `{ python = "numpydoc" }`.
+---  - {opts.return_snippet} `boolean` Return LSP snippet lines and the zero-based
+---    insertion row without editing the buffer. If no annotation applies, the
+---    function returns no values.
+--- >
+---  local lines, row = require("neogen").generate({ return_snippet = true })
+---  if lines then
+---      local snippet = table.concat(lines, "\n")
+---      -- Pass snippet and row to your integration.
+---  end
+--- <
 ---@toc_entry Generate annotations
 neogen.generate = function(opts)
     if not conf or not conf.enabled then
@@ -221,14 +184,14 @@ function neogen.generate_command()
     ]])
 end
 
---- Contribute to Neogen
----
---- The contributor guide walks through running the checkout, tracing an
---- annotation through the source, and testing changes.
+--- Run the tests and follow a Lua annotation through the source code.
 --- https://github.com/abhi-k9/neogen/blob/main/CONTRIBUTING.md
 ---
---- The language guide shows how to add a filetype or annotation convention.
+--- To add a language, start with its parser and a template.
 --- https://github.com/abhi-k9/neogen/blob/main/docs/adding-languages.md
+---
+--- To customize declaration selection, extraction or placement, see
+--- https://github.com/abhi-k9/neogen/blob/main/docs/advanced-integration.md
 ---@tag neogen-develop
 ---@toc_entry Contributing
 
