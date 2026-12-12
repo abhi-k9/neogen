@@ -7,6 +7,13 @@ local function make_emmylua(source)
 end
 
 describe("lua: emmylua", function()
+    it("distinguishes functions from other local values", function()
+        local fn = make_emmylua("local |cursor|greet = function(name) end")
+        local value = make_emmylua("local |cursor|count = 1")
+        assert.matches("%-%-%-@param name ", fn)
+        assert.matches("^%-%-%-@type ", value)
+    end)
+
     describe("func", function()
         it("works with an empty function", function()
             local source = [[

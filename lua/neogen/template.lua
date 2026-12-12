@@ -1,10 +1,6 @@
 ---
---- Each filetype has a template configuration.
---- A template configuration is responsible for explicitely adding templates
---- corresponding to annotation conventions,
---- as well as providing custom configurations in order to be precise about
---- how to customize the annotations.
----
+--- Each filetype selects a default annotation convention and can supply
+--- alternative templates and a placement callback.
 ---@type neogen.TemplateConfig
 ---
 --- Default values:
@@ -18,18 +14,17 @@ local neogen_template = {
 }
 --- # neogen.TemplateConfig~
 ---
----@class neogen.TemplateConfig see |template_config|
----@field annotation_convention string select which annotation convention to use
----@field use_default_comment boolean Prepend default filetype comment before a annotation
----@field append? neogen.TemplateConfig.Append custom placement of the annotation
----@field position fun(node: userdata, type: string): number,number Provide an absolute position for the annotation
----   If values are `nil`, use default positioning
+---@class neogen.TemplateConfig
+---@field annotation_convention string Name of the default template.
+---@field use_default_comment boolean Prepend the buffer's comment prefix.
+---@field append? neogen.TemplateConfig.Append Child-based placement options.
+---@field position? fun(node: TSNode, kind: string): integer?,integer? Return nil to use the default placement.
 ---
 ---@class neogen.TemplateConfig.Append
----@field child_name string Which child node to use for appending the annotation
----@field fallback string Node to fallback if `child_name` is not found
----@field position "'after'"|"'before'" Place the annotation relative to position with `child_name` or `fallback`
----@field disabled? table Disable custom placement for provided types
+---@field child_name string Child node to use as the insertion point.
+---@field fallback? string Alternative child when the first one is absent.
+---@field position string Set to `"after"` to insert at the start of the selected child.
+---@field disabled? string[] Annotation types that use standard placement.
 ---
 --- For example, Python uses the start of the definition's body for docstrings.
 --- A position callback returns the zero-based insertion row and indentation column.
@@ -99,98 +94,53 @@ neogen_template.add_custom_annotation = function(self, name, annotation, default
 end
 
 ---
---- In this section, you'll learn how to create your own annotation convention
---- First of all, you need to know an annotation template behaves, with an example:
+--- A convention is an ordered list of rows. Each row contains an extraction
+--- key, a format string, and an optional table of rendering options.
 --- >
----  local i = require("neogen.types.template").item
----
----  annotation = {
----      { nil, "- $1", { type = { "class", "func" } } },
----      { nil, "- $1", { no_results = true, type = { "class", "func" } } },
----      { nil, "-@module $1", { no_results = true, type = { "file" } } },
----      { nil, "-@author $1", { no_results = true, type = { "file" } } },
----      { nil, "-@license $1", { no_results = true, type = { "file" } } },
----      { nil, "", { no_results = true, type = { "file" } } },
----      { i.Parameter, "-@param %s $1|any" },
----      { i.Vararg, "-@vararg $1|any" },
----      { i.Return, "-@return $1|any" },
----      { i.ClassName, "-@class $1|any" },
----      { i.Type, "-@type $1" },
+---  local item = require("neogen.types.template").item
+---  local compact = {
+---      { nil, "- $1", { no_results = true } },
+---      { nil, "- $1" },
+---      { item.Parameter, "-@param %s $1|any" },
 ---  }
---- <
---- - `local i = require("neogen.types.template").item`
----     Contains shared extraction keys such as i.Parameter. Language configurations
----     map Tree-sitter node names to these keys and can also define their own.
----
---- - `{ nil, "- $1", { type = { "class", "func" } } }`
----     Here is an item of a annotation convention.
----     It consists of 2 required fields (first and second), and an optional third field
----
----     - The first field is a `string`, or `table`: this item will be used each time there is this node name.
----         If it is `nil`, then it'll not required a node name.
----         If you need a node name, we recommend using the items from `local i`, like so:
----          `{ i.Type, "-@type $1" },`
----         If it's a `table`, it'll be used for more advanced generation:
----         `{ { i.Parameter, i.Type }, "    %s (%s): $1", { required = "typed_parameters", type = { "func" } } },`
----         Means: if there are `Parameters` and `Types` inside a node called `typed_parameters`,
----           these two nodes will be used in the generated line
----
----     - The second item is a `string`, and is the string that'll be written in output.
----         It'll be formatted with some important fields:
----         - `%s` will use the content from the node name
----         - `$1` will be replaced with a cursor position (so that the user can jump to)
----         Example: `{ i.Parameter, "-@param %s $1|any" },` will result in:
----         `-@param hello ` (will a parameter named `hello`)
----
----     - The third item is a `table` (optional), and are the local options for the line.
----         See below (`neogen.AnnotationLine.Opts`) for more information on what is required
----
---- Now that you know every field, let's see how we could generate a basic annotation for a python function:
---- >
----  # Desired output:
----  def test(param1, param2, param3):
----  """
----  Parameters
----  ----------
----  param1:
----  param2:
----  param3:
----  """
----  pass
---- <
---- Will be very simply created with an convention like so:
----  local i = require("neogen.types.template").item
----
---- >
----  annotation = {
----      { i.Parameter, "%s: $1", { before_first_item = { "Parameters", "----------" } } },
----  }
---- <
---- We recommend you look into the the content of `neogen/templates` for a list of the default annotation conventions.
----
---- Last step, if you want to use your own annotation convention for a language:
----   >
----    require('neogen').setup {
+---  require("neogen").setup({
 ---      languages = {
----        python = {
----          template = {
----            annotation_convention = "my_annotation",
----            my_annotation = annotation
----          }
----      }
----    }
----   <
+---          lua = {
+---              template = { annotation_convention = "compact", compact = compact },
+---          },
+---      },
+---  })
+--- <
+--- A nil key supplies a literal line. The first row above applies when the
+--- extractor has no data, the second when it has data. The third row repeats
+--- for every parameter. Lua adds the comment prefix before each nonempty line.
+---
+--- In a format string, `%s` inserts a value and `$1` creates a jump target.
+--- With `input_after_comment = false`, `$1|any` inserts the fallback word `any`.
+--- Values are substituted after marker processing, so a dollar sign in an
+--- extracted name stays literal.
+---
+--- For records with several fields, use a list of keys and specify the source
+--- list with `required`. The following row pairs each name with its type.
+--- >
+---  { { item.Parameter, item.Type }, "%s : %s", {
+---      required = item.Tparam,
+---      before_first_item = { "Parameters", "----------" },
+---      after_each = "    $1",
+---  } }
+--- <
+--- Each missing field becomes a jump target. See the bundled conventions in
+--- `lua/neogen/templates/` for more examples.
 ---@tag neogen-annotation
 ---@toc_entry How to create/customize an annotation
 
 --- # neogen.AnnotationLine~
 ---
 ---@class neogen.AnnotationLine.Opts
----@field no_results boolean If true, will only generate the line if there are no values returned by the configuration
----@field type string[] If specified, will only generate the line for the required types.
---- If not specified, will use this line for all types.
----@field before_first_item string[] If specified, will append these lines before the first found item of the configuration
----@field after_each string If specified, append the line after each found item of the configuration
----@field required string If specified, is used in if the first field of the table is a `table` (example above)
+---@field no_results? boolean Render this literal row when extraction returns an empty table.
+---@field type? string[] Limit the row to the listed annotation types.
+---@field before_first_item? string[] Insert these lines once before a nonempty list.
+---@field after_each? string Render an additional line after each item.
+---@field required? string Name of the list of records used by a multi-field row.
 
 return neogen_template

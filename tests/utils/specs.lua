@@ -2,6 +2,16 @@ local neogen = require("neogen")
 
 local M = {}
 
+-- Plenary runs specs in parallel. Scratch buffers keep unnamed fixtures from
+-- competing for a swap file, especially on Windows.
+function M.scratch_buffer(filetype, lines)
+    local buffer = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_set_current_buf(buffer)
+    vim.bo[buffer].filetype = filetype
+    vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+    return buffer
+end
+
 --- Make a docstring for given language and return the `neogen` result.
 ---@param source string Buffer contents with |cursor| marking each generation site.
 ---@param filetype string Buffer filetype.
@@ -23,10 +33,7 @@ function M.make_docstring(source, filetype, neogen_opts)
     end
     assert(#cursors > 0, "Expected at least one |cursor| marker in the fixture")
 
-    local buffer = vim.api.nvim_create_buf(true, true)
-    vim.bo[buffer].filetype = filetype
-    vim.cmd.buffer(buffer)
-    vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+    local buffer = M.scratch_buffer(filetype, lines)
 
     -- Work upwards so each new docstring leaves the remaining cursor positions intact.
     for index = #cursors, 1, -1 do

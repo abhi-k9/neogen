@@ -19,7 +19,7 @@ To try a change, start a fresh editor from the repository root.
 nvim -u tests/minimal_init.lua lua/neogen/generator.lua
 ```
 
-Search for `/^local function todo_text`, press Enter, and run `:Neogen func`. An EmmyLua comment with a parameter entry for `type` appears above the function. Use `:q!` to discard the sample edit. If generation picks an unexpected declaration, run `:InspectTree` on the source line and compare its ancestors with the filetype's `parent.func` list.
+Search for `/^local function todo_text`, press Enter, and run `:Neogen func`. An EmmyLua comment with a parameter entry for `item` appears above the function. Use `:q!` to discard the sample edit. If generation picks an unexpected declaration, run `:InspectTree` on the source line and compare its ancestors with the filetype's `parent.func` list.
 
 ## Follow one annotation
 

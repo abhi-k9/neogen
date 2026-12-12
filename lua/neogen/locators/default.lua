@@ -1,6 +1,7 @@
 ---@class Neogen.node_info
 ---@field current TSNode the current node from cursor
 ---@field root? TSNode the root node
+---@field annotation_type? string Requested command type, or "any" for automatic selection.
 
 --- Select the nearest matching declaration, starting at the cursor. An empty
 --- cursor node can still resolve to the root for a file annotation.

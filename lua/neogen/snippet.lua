@@ -2,39 +2,24 @@ local notify = require("neogen.utilities.helpers").notify
 local config = require("neogen.config")
 
 ---
---- To use a snippet engine, pass the option into neogen setup:
+--- Choose a snippet engine in `setup()` and use its mappings to move through
+--- the generated placeholders. The `nvim` adapter uses |vim.snippet|.
 --- >
----  require('neogen').setup({
----    snippet_engine = "luasnip",
----    ...
+---  require("neogen").setup({
+---      snippet_engine = "nvim",
+---      placeholders_text = { description = "[description]" },
 ---  })
 --- <
---- Some snippet engines come out of the box bundled with neogen:
---- - `"luasnip"` (https://github.com/L3MON4D3/LuaSnip)
---- - `"snippy"` (https://github.com/dcampos/nvim-snippy)
---- - `"vsnip"` (https://github.com/hrsh7th/vim-vsnip)
---- - `"nvim"` (`:h vim.snippet`)
---- - `"mini"` (https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-snippets.md)
+--- Other adapters require the corresponding plugin.
+--- - `"luasnip"` https://github.com/L3MON4D3/LuaSnip
+--- - `"snippy"` https://github.com/dcampos/nvim-snippy
+--- - `"vsnip"` https://github.com/hrsh7th/vim-vsnip
+--- - `"mini"` https://github.com/nvim-mini/mini.snippets
 ---
---- If you want to customize the placeholders, you can use `placeholders_text` option:
---- >
----  require('neogen').setup({
----    placeholders_text = {
----      ['description'] = "[description]",
----    }
----  })
---- <
----
---- # Add support for snippet engines~
----
---- To add support to a snippet engine, go to `lua/neogen/snippet.lua`.
---- There's a table called `snippet.engines` that holds functions that will be called
---- depending of the snippet engine
----
---- Those functions have this signature:
---- `snippet_engine_name = function (snip, pos)` where
---- - `snip` is a list of LSP snippet lines
---- - `pos` is a { row , col } table for placing the snippet
+--- To use a different engine, call |neogen.generate()| with
+--- `return_snippet = true`. The returned lines already include indentation.
+--- Built-in adapters in `lua/neogen/snippet.lua` accept the lines and a
+--- zero-based `{ row, col }` position.
 ---@tag neogen-snippet-integration
 ---@toc_entry Use popular snippet engines
 local snippet = {}
@@ -63,6 +48,9 @@ snippet.to_snippet = function(template, marks, pos)
             table.insert(parts, escape_text(line:sub(start, mark.col)))
             if mark.text and enable_placeholders then
                 table.insert(parts, ("${%d:%s}"):format(index, escape_text(mark.text)))
+            elseif line:sub(mark.col + 1, mark.col + 1):match("%d") then
+                -- A literal digit after $1 would otherwise extend the tabstop number.
+                table.insert(parts, ("${%d}"):format(index))
             else
                 table.insert(parts, "$" .. index)
             end
