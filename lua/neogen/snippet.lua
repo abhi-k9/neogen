@@ -63,6 +63,9 @@ snippet.to_snippet = function(template, marks, pos)
             table.insert(parts, escape_text(line:sub(start, mark.col)))
             if mark.text and enable_placeholders then
                 table.insert(parts, ("${%d:%s}"):format(index, escape_text(mark.text)))
+            elseif line:sub(mark.col + 1, mark.col + 1):match("%d") then
+                -- A literal digit after $1 would otherwise extend the tabstop number.
+                table.insert(parts, ("${%d}"):format(index))
             else
                 table.insert(parts, "$" .. index)
             end

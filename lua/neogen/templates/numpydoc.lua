@@ -35,7 +35,15 @@ return {
         "%s",
         { after_each = "    $1", type = { "func" } },
     },
-    { i.ClassAttribute, "%s : $1", { before_first_item = { "", "Attributes", "----------" } } },
+    {
+        { i.ClassAttribute, i.Type },
+        "%s : %s",
+        {
+            required = "attribute_details",
+            before_first_item = { "", "Attributes", "----------" },
+            after_each = "    $1",
+        },
+    },
     { i.HasReturn, "", { type = { "func" } } },
     { i.HasReturn, "Returns", { type = { "func" } } },
     { i.HasReturn, "-------", { type = { "func" } } },

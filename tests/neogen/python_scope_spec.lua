@@ -76,4 +76,31 @@ describe("Python function scope", function()
         assert.is_nil(result:find("extra: "))
         assert.is_nil(result:find("name: "))
     end)
+
+    it("pairs NumPy attribute descriptions with their class or instance type hints", function()
+        local result = generate([=[class |cursor|Point:
+    x: float
+    label = None
+    def __init__(self):
+        self.x = 1
+        self.tags: list[str] = []]=], "python", { annotation_convention = { python = "numpydoc" } })
+        assert.equal([=[class Point:
+    """[TODO:description]
+
+    Attributes
+    ----------
+    x : float
+        [TODO:description]
+    label : [TODO:type]
+        [TODO:description]
+    tags : list[str]
+        [TODO:description]
+
+    """
+    x: float
+    label = None
+    def __init__(self):
+        self.x = 1
+        self.tags: list[str] = []]=], result)
+    end)
 end)

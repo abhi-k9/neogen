@@ -165,10 +165,19 @@ local function extract_class(node)
         return result
     end
 
-    local function add_attribute(name)
-        if not seen[name] then
-            seen[name] = true
+    local function add_attribute(name, assignment)
+        -- Keep the plain name list for Google, reST and existing custom rows.
+        -- NumPy also needs a type paired with each name, including untyped fields.
+        local record = seen[name]
+        if not record then
+            record = { [i.ClassAttribute] = { name } }
+            seen[name] = record
             append(result, i.ClassAttribute, name)
+            append(result, "attribute_details", record)
+        end
+        local hint = assignment:field("type")[1]
+        if hint and not record[i.Type] then
+            record[i.Type] = { text(hint) }
         end
     end
 
@@ -186,26 +195,26 @@ local function extract_class(node)
             if assignment and assignment:type() == "assignment" then
                 local left = assignment:field("left")[1]
                 if left and left:type() == "identifier" then
-                    add_attribute(text(left))
+                    add_attribute(text(left), assignment)
                 end
             end
         end
     end
 
     local query = vim.treesitter.query.parse("python", [[
-        (assignment left: (attribute object: (identifier) @object attribute: (identifier) @name))
+        (assignment left: (attribute object: (identifier) attribute: (identifier))) @assignment
     ]])
     for _, method in ipairs(methods) do
         local implicit = receiver(method)
         local block = method:field("body")[1]
         if implicit and block then
             local owner = text(parameter_name(implicit))
-            for _, match in query:iter_matches(block, 0) do
-                local object, attribute = match[1][1], match[2][1]
-                if text(object) == owner and belongs_to(object, method) then
-                    local name = text(attribute)
+            for _, assignment in query:iter_captures(block, 0) do
+                local target = assignment:field("left")[1]
+                if text(target:field("object")[1]) == owner and belongs_to(assignment, method) then
+                    local name = text(target:field("attribute")[1])
                     if not vim.startswith(name, "_") then
-                        add_attribute(name)
+                        add_attribute(name, assignment)
                     end
                 end
             end
