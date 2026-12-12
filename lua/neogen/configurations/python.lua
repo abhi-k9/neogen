@@ -1,382 +1,241 @@
-local nodes_utils = require("neogen.utilities.nodes")
-local helpers = require("neogen.utilities.helpers")
-local extractors = require("neogen.utilities.extractors")
-local locator = require("neogen.locators.default")
 local template = require("neogen.template")
 local i = require("neogen.types.template").item
 
-local parent = {
-    func = { "function_definition" },
-    class = { "class_definition" },
-    file = { "module" },
-    type = { "expression_statement" },
-}
+local function text(node)
+    return (vim.treesitter.get_node_text(node, 0):gsub("%s*\n%s*", " "))
+end
 
---- Keep the first raise node for each exception type.
----
----@param nodes table<string, TSNode[]> The nodes to simplify / reduce.
-local deduplicate_throw_nodes = function(nodes)
-    if not nodes[i.Throw] then
+local function append(result, key, value)
+    result[key] = result[key] or {}
+    table.insert(result[key], value)
+end
+
+-- A decorated definition wraps the function. Inspect all its decorators and
+-- stop at the nearest lexical scope so a helper inside a method keeps its args.
+local function is_method(node)
+    local parent = node:parent()
+    if parent and parent:type() == "decorated_definition" then
+        for child in parent:iter_children() do
+            if child:type() == "decorator" and text(child) == "@staticmethod" then
+                return false
+            end
+        end
+        parent = parent:parent()
+    end
+    while parent do
+        if parent:type() == "class_definition" then
+            return true
+        elseif parent:type() == "function_definition" then
+            return false
+        end
+        parent = parent:parent()
+    end
+    return false
+end
+
+local function parameter_name(parameter)
+    local kind = parameter:type()
+    if kind == "typed_parameter" then
+        -- Keep the splat node intact for *args and **kwargs.
+        return parameter:named_child(0)
+    elseif kind == "default_parameter" or kind == "typed_default_parameter" then
+        return parameter:field("name")[1]
+    elseif kind == "identifier" or kind == "list_splat_pattern" or kind == "dictionary_splat_pattern" then
+        return parameter
+    end
+end
+
+local function receiver(node)
+    local parameters = node:field("parameters")[1]
+    if parameters and is_method(node) then
+        for _, parameter in ipairs(parameters:named_children()) do
+            if parameter:type() ~= "comment" then
+                local name = parameter_name(parameter)
+                if name and name:type() == "identifier" then
+                    return parameter
+                end
+                break
+            end
+        end
+    end
+end
+
+local function extract_parameters(node, result)
+    local parameters = node:field("parameters")[1]
+    if not parameters then
         return
     end
+    local implicit = receiver(node)
+    for _, parameter in ipairs(parameters:named_children()) do
+        local name = parameter_name(parameter)
+        if name and parameter ~= implicit then
+            local annotation = parameter:field("type")[1]
+            if annotation then
+                append(result, i.Tparam, { [i.Parameter] = { text(name) }, [i.Type] = { text(annotation) } })
+            elseif name:type() == "list_splat_pattern" then
+                append(result, i.ArbitraryArgs, text(name))
+            elseif name:type() == "dictionary_splat_pattern" then
+                append(result, i.Kwargs, text(name))
+            else
+                append(result, i.Parameter, text(name))
+            end
+        end
+    end
+    if not vim.tbl_isempty(result) then
+        result[i.HasParameter] = { true }
+    end
+end
 
-    local output = {}
+local function belongs_to(node, declaration)
+    local parent = node:parent()
+    while parent and parent ~= declaration do
+        local kind = parent:type()
+        if kind == "function_definition" or kind == "class_definition" or kind == "lambda" then
+            return false
+        end
+        parent = parent:parent()
+    end
+    return parent == declaration
+end
 
+local function exception_name(statement)
+    -- The first expression is the exception. A later "from" clause is its cause.
+    local exception = statement:named_child(0)
+    if exception and exception:type() == "call" then
+        exception = exception:field("function")[1]
+    end
+    if exception and (exception:type() == "identifier" or exception:type() == "attribute") then
+        return text(exception)
+    end
+end
+
+local function extract_function(node)
+    local result = {}
+    extract_parameters(node, result)
+    local body = node:field("body")[1]
+    if not body then
+        return result
+    end
+
+    -- One cached query collects all three statement kinds in source order.
+    -- Only the matching nodes need a scope check or a source text lookup.
+    local query = vim.treesitter.query.parse("python", [[
+        (return_statement (_) @value)
+        (yield) @yield
+        (raise_statement) @raise
+    ]])
     local seen = {}
-
-    for _, node in ipairs(nodes[i.Throw]) do
-        local text = helpers.get_node_text(node)[1]
-
-        if not seen[text] then
-            seen[text] = true
-            table.insert(output, node)
+    local hint_node = node:field("return_type")[1]
+    local hint = hint_node and text(hint_node)
+    for id, match in query:iter_captures(body, 0) do
+        if belongs_to(match, node) then
+            local capture = query.captures[id]
+            if capture == "yield" then
+                result[i.HasYield] = { true }
+            elseif capture == "raise" then
+                local name = exception_name(match)
+                if name and not seen[name] then
+                    seen[name] = true
+                    append(result, i.Throw, name)
+                end
+            elseif not hint and match:type() ~= "comment" then
+                append(result, i.Return, text(match:parent()))
+            end
         end
     end
 
-    nodes[i.Throw] = output
+    if result[i.Throw] then
+        result[i.HasThrow] = { true }
+    end
+    if result[i.HasYield] then
+        result[i.Return] = nil
+    elseif hint and hint ~= "None" then
+        result[i.ReturnTypeHint] = { hint }
+        result[i.HasReturn] = { true }
+    elseif result[i.Return] then
+        result[i.HasReturn] = { true }
+    end
+    return result
 end
 
--- A generator documents yields. For other functions, ignore bare exits and
--- values returned by nested functions when deciding whether to show Returns.
-local function value_returns(nodes, declaration)
-    if nodes[i.Yield] or not nodes[i.Return] then
-        return
+local function extract_class(node)
+    local result, seen = {}, {}
+    local body = node:field("body")[1]
+    if not body then
+        return result
     end
 
-    local returns = {}
-    for _, node in ipairs(nodes[i.Return]) do
-        if node:child_count() > 1 and locator({ current = node }, parent.func) == declaration then
-            table.insert(returns, node)
+    local function add_attribute(name)
+        if not seen[name] then
+            seen[name] = true
+            append(result, i.ClassAttribute, name)
         end
     end
-    if #returns > 0 then
-        return returns
+
+    -- Class fields come first. Keep method assignments only when the receiver
+    -- itself owns the attribute, as in self.x.
+    local methods = {}
+    for child in body:iter_children() do
+        if child:type() == "decorated_definition" then
+            child = child:field("definition")[1]
+        end
+        if child and child:type() == "function_definition" then
+            table.insert(methods, child)
+        elseif child and child:type() == "expression_statement" then
+            local assignment = child:named_child(0)
+            if assignment and assignment:type() == "assignment" then
+                local left = assignment:field("left")[1]
+                if left and left:type() == "identifier" then
+                    add_attribute(text(left))
+                end
+            end
+        end
     end
-end
 
--- Typed *args and **kwargs wrap the identifier in a splat node. Keep the
--- whole node so the annotation includes the stars.
-local typed_parameter = {
-    {
-        retrieve = "all",
-        node_type = "identifier|list_splat_pattern|dictionary_splat_pattern",
-        extract = true,
-        as = i.Parameter,
-    },
-    { retrieve = "all", node_type = "type", extract = true, as = i.Type },
-}
-
-local function extract_typed_parameter(node)
-    local parts = nodes_utils:matching_nodes_from(node, typed_parameter)
-    return extractors:extract_from_matched(parts)
+    local query = vim.treesitter.query.parse("python", [[
+        (assignment left: (attribute object: (identifier) @object attribute: (identifier) @name))
+    ]])
+    for _, method in ipairs(methods) do
+        local implicit = receiver(method)
+        local block = method:field("body")[1]
+        if implicit and block then
+            local owner = text(parameter_name(implicit))
+            for _, match in query:iter_matches(block, 0) do
+                local object, attribute = match[1][1], match[2][1]
+                if text(object) == owner and belongs_to(object, method) then
+                    local name = text(attribute)
+                    if not vim.startswith(name, "_") then
+                        add_attribute(name)
+                    end
+                end
+            end
+        end
+    end
+    return result
 end
 
 return {
-    -- Search for these nodes
-    parent = parent,
-    -- Traverse down these nodes and extract the information as necessary
+    parent = {
+        func = { "function_definition" },
+        class = { "class_definition" },
+        file = { "module" },
+        type = { "expression_statement" },
+    },
     data = {
-        func = {
-            ["function_definition"] = {
-                ["0"] = {
-                    extract = function(node)
-                        local tree = {
-                            {
-                                retrieve = "all",
-                                node_type = "parameters",
-                                subtree = {
-                                    { retrieve = "all", node_type = "identifier", extract = true, as = i.Parameter },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "default_parameter",
-                                        subtree = {
-                                            {
-                                                position = 1,
-                                                node_type = "identifier",
-                                                extract = true,
-                                                as = i.Parameter,
-                                            },
-                                        },
-                                    },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "typed_parameter",
-                                        extract = true,
-                                        as = i.Tparam,
-                                    },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "typed_default_parameter",
-                                        as = i.Tparam,
-                                        extract = true,
-                                    },
-                                    {
-                                        retrieve = "first",
-                                        node_type = "list_splat_pattern",
-                                        extract = true,
-                                        as = i.ArbitraryArgs,
-                                    },
-                                    {
-                                        retrieve = "first",
-                                        node_type = "dictionary_splat_pattern",
-                                        extract = true,
-                                        as = i.Kwargs,
-                                    },
-                                },
-                            },
-                            {
-                                retrieve = "first",
-                                node_type = "block",
-                                subtree = {
-                                    {
-                                        retrieve = "all",
-                                        node_type = "return_statement",
-                                        recursive = true,
-                                        extract = true,
-                                        as = i.Return,
-                                    },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "expression_statement",
-                                        recursive = true,
-                                        subtree = {
-                                            {
-                                                retrieve = "first",
-                                                node_type = "yield",
-                                                recursive = true,
-                                                extract = true,
-                                                as = i.Yield,
-                                            },
-                                        },
-                                    },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "raise_statement",
-                                        recursive = true,
-                                        subtree = {
-                                            {
-                                                retrieve = "first",
-                                                node_type = "call",
-                                                recursive = true,
-                                                subtree = {
-                                                    {
-                                                        retrieve = "first",
-                                                        node_type = "identifier",
-                                                        extract = true,
-                                                        as = i.Throw,
-                                                    }
-                                                }
-                                            },
-                                        },
-                                    },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "raise_statement",
-                                        recursive = true,
-                                        subtree = {
-                                            {
-                                                retrieve = "first",
-                                                node_type = "call",
-                                                recursive = true,
-                                                subtree = {
-                                                    {
-                                                        retrieve = "first",
-                                                        node_type = "attribute",
-                                                        extract = true,
-                                                        as = i.Throw,
-                                                    }
-                                                }
-                                            },
-                                        },
-                                    },
-                                },
-                            },
-                            {
-                                retrieve = "all",
-                                node_type = "type",
-                                as = i.ReturnTypeHint,
-                                extract = true,
-                            },
-                        }
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        nodes[i.Return] = value_returns(nodes, node)
-                        deduplicate_throw_nodes(nodes)
-
-                        -- Typed parameters need a name/type pair instead of the full source text.
-                        local typed = nodes[i.Tparam]
-                        nodes[i.Tparam] = nil
-                        local res = extractors:extract_from_matched(nodes)
-                        if typed then
-                            res[i.Tparam] = vim.tbl_map(extract_typed_parameter, typed)
-                        end
-
-                        if res[i.ReturnTypeHint] and res[i.ReturnTypeHint][1] == "None" then
-                            res[i.ReturnTypeHint] = nil
-                        end
-
-                        -- Check if the function is inside a class
-                        -- If so, remove reference to the first parameter (that can be `self`, `cls`, or a custom name)
-                        if res[i.Parameter] and locator({ current = node }, parent.class) then
-                            local remove_identifier = true
-                            -- Check if function is a static method. If so, will not remove the first parameter
-                            if node:parent():type() == "decorated_definition" then
-                                local decorator = nodes_utils:matching_child_nodes(node:parent(), "decorator")
-                                decorator = helpers.get_node_text(decorator[1])[1]
-                                if decorator == "@staticmethod" then
-                                    remove_identifier = false
-                                end
-                            elseif node:parent():parent():type() == "function_definition" then
-                                remove_identifier = false
-                            end
-
-                            if remove_identifier then
-                                table.remove(res[i.Parameter], 1)
-                                if vim.tbl_isempty(res[i.Parameter]) then
-                                    res[i.Parameter] = nil
-                                end
-                            end
-                        end
-
-                        -- An explicit return type takes precedence over an inferred return.
-                        if res[i.ReturnTypeHint] then
-                            res[i.Return] = nil
-                        end
-
-                        -- Each flag produces one heading regardless of the number of entries.
-                        local params = res[i.Parameter] or res[i.Tparam] or res[i.ArbitraryArgs] or res[i.Kwargs]
-                        res[i.HasParameter] = params and { true }
-                        res[i.HasThrow] = res[i.Throw] and { true }
-                        if res[i.Yield] then
-                            res[i.HasYield] = { true }
-                            res[i.Yield] = nil
-                        elseif res[i.ReturnTypeHint] or res[i.Return] then
-                            res[i.HasReturn] = { true }
-                        end
-                        return res
-                    end,
-                },
-            },
-        },
-        class = {
-            ["class_definition"] = {
-                ["0"] = {
-                    extract = function(node)
-                        local results = {}
-                        local tree = {
-                            {
-                                retrieve = "first",
-                                node_type = "block",
-                                subtree = {
-                                    {
-                                        retrieve = "first",
-                                        node_type = "function_definition",
-                                        subtree = {
-                                            {
-                                                retrieve = "first",
-                                                node_type = "block",
-                                                subtree = {
-                                                    {
-                                                        retrieve = "all",
-                                                        node_type = "expression_statement",
-                                                        subtree = {
-                                                            {
-                                                                retrieve = "first",
-                                                                node_type = "assignment",
-                                                                extract = true,
-                                                            },
-                                                        },
-                                                    },
-                                                },
-                                            },
-                                        },
-                                    },
-                                    {
-                                        retrieve = "all",
-                                        node_type = "expression_statement",
-                                        subtree = {
-                                            {
-                                                retrieve = "first",
-                                                node_type = "assignment",
-                                                extract = true,
-                                                as = i.ClassAttribute,
-                                            },
-                                        },
-                                    },
-                                },
-                            },
-                        }
-
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-
-                        if vim.tbl_isempty(nodes) then
-                            return {}
-                        end
-
-                        -- Initialize results
-                        results[i.ClassAttribute] = {}
-                        local seen = {}
-                        local function add_attribute(name)
-                            if not seen[name] then
-                                seen[name] = true
-                                table.insert(results[i.ClassAttribute], name)
-                            end
-                        end
-
-                        -- Extracting left field for the ones already marked as attributes
-                        if nodes[i.ClassAttribute] then
-                            for _, assignment in ipairs(nodes[i.ClassAttribute]) do
-                                local left = assignment:field("left")
-                                left = left and helpers.get_node_text(left[1])[1]
-                                add_attribute(left)
-                            end
-                        end
-
-                        -- Also collect public attribute targets from assignments inside methods.
-                        if nodes["assignment"] then
-                            for _, assignment in ipairs(nodes["assignment"]) do
-                                -- Getting left side in assignment
-                                local left = assignment:field("left")
-                                -- Checking if left side is an "attribute", which means assigning to an attribute to the function
-                                if not vim.tbl_isempty(left) and not vim.tbl_isempty(left[1]:field("attribute")) then
-                                    --Adding it to the list
-                                    local left_attribute = assignment:field("left")[1]:field("attribute")[1]
-                                    left_attribute = helpers.get_node_text(left_attribute)[1]
-
-                                    if not vim.startswith(left_attribute, "_") then
-                                        add_attribute(left_attribute)
-                                    end
-                                end
-                            end
-                        end
-                        if vim.tbl_isempty(results[i.ClassAttribute]) then
-                            results[i.ClassAttribute] = nil
-                        end
-
-                        return results
-                    end,
-                },
-            },
-        },
-        file = {
-            ["module"] = {
-                ["0"] = {
-                    extract = function()
-                        return {}
-                    end,
-                },
-            },
-        },
-        -- Type annotations use the template's empty-data fallback.
+        func = { function_definition = { ["0"] = { extract = extract_function } } },
+        class = { class_definition = { ["0"] = { extract = extract_class } } },
+        -- File and type annotations use the template's empty-data fallback.
+        file = {},
         type = {},
     },
     template = template
         :config({
-            position = function(node, type)
-                if type == "file" then
+            position = function(node, kind)
+                if kind == "file" then
                     local first_line = vim.api.nvim_buf_get_lines(0, 0, 1, false)[1]
                     return vim.startswith(first_line, "#!") and 1 or 0, 0
                 end
-                if type == "func" or type == "class" then
+                if kind == "func" or kind == "class" then
                     local body = node:field("body")[1]
                     if body then
                         return body:start()
