@@ -20,17 +20,22 @@ end
 
 local function locator(info, names)
     local node = locate(info, names)
-    if not node then
-        return
+    while node do
+        local kind = node:type()
+        local variable = kind == "lexical_declaration" or kind == "variable_declaration"
+        if not variable and kind ~= "expression_statement" then
+            return node, kind == "function_declaration" and "func" or nil
+        end
+        if assigned_function(node) then
+            return node, "func"
+        end
+        if variable and info.annotation_type ~= "func" then
+            return node, "type"
+        end
+        -- A call or a local constant inside a function is not its declaration.
+        info.current = node:parent()
+        node = locate(info, names)
     end
-    local kind = node:type()
-    if kind == "lexical_declaration" or kind == "variable_declaration" then
-        return node, assigned_function(node) and "func" or "type"
-    end
-    if kind == "function_declaration" or kind == "expression_statement" then
-        return node, "func"
-    end
-    return node
 end
 
 local function text(node)

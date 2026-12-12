@@ -6,7 +6,7 @@ Each [language configuration](../lua/neogen/configurations) maps annotation type
 
 The `parent` table maps each supported annotation type to a list of node names. For example, Python maps `func` to `{ "function_definition" }`. The default locator walks from the node under the cursor to its ancestors and returns the first match. For `:Neogen` it considers every supported type. For `:Neogen func` it considers only the entries for `func`.
 
-A language can provide a `locator(node_info, nodes_to_match)` function that returns a matching node or `nil`. The `node_info` table contains the current node and the tree root. When a node supports several annotation types, the locator can also return the preferred type as its second result. For example, the [Lua locator](../lua/neogen/locators/lua.lua) selects `func` for a local function value and `type` for other local values. An explicit command such as `:Neogen class` takes precedence.
+A language can provide a `locator(node_info, nodes_to_match)` function that returns a matching node or `nil`. The `node_info` table contains `current`, `root`, and `annotation_type` (the requested command type or `"any"`). When a node supports several annotation types, the locator can return the preferred type as its second result. For example, the [Lua locator](../lua/neogen/locators/lua.lua) selects `func` for a local function value and `type` for other local values. An explicit command such as `:Neogen class` takes precedence.
 
 ## Extracting data
 

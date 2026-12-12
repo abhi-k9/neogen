@@ -75,6 +75,14 @@ export const run = (x: number = 0, name?: string | null, ...rest: Array<T>) => x
         assert.equal("/** @type [TODO:description] */\nconst count: number = 1", result)
     end)
 
+    it("finds the enclosing function from calls and non-function locals", function()
+        for _, line in ipairs({ "console.|cursor|log(x)", "const |cursor|count = 2" }) do
+            local result = generate("function log(x) {\n    " .. line .. "\n}", "javascript", { type = "func" })
+            assert.matches("^/%*%*\n %* @param .- x %- ", result)
+            assert.matches("%*/\nfunction log", result)
+        end
+    end)
+
     it("supports the JSDoc convention for exported type declarations", function()
         local result = generate("export |cursor|interface Reader {}", "typescript", {
             annotation_convention = { typescript = "jsdoc" },

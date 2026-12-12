@@ -54,6 +54,7 @@ local function get_parent_node(filetype, node_type, language)
         return locator({
             root = tree,
             current = current_node,
+            annotation_type = node_type,
         }, type)
     end
 
