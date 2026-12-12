@@ -2,9 +2,11 @@
 -- matching queries. The other language specs only need the compiled grammars.
 local grammars = {
     { name = "java", tag = "v0.23.5" },
+    { name = "javascript", tag = "v0.25.0" },
     { name = "julia", tag = "v0.25.0" },
     { name = "php", tag = "v0.25.2", subdir = "php" },
     { name = "python", tag = "v0.25.0" },
+    { name = "typescript", tag = "v0.23.2", subdir = "typescript" },
 }
 
 local function run(command)

@@ -1,26 +1,22 @@
 local default_locator = require("neogen.locators.default")
 
---- Widen matches to include the export keyword or the full method signature
---- so the generator can position documentation on the enclosing declaration.
----@param node_info Neogen.node_info
----@param nodes_to_match string[]
----@return TSNode?
+-- JavaScript and TypeScript share the same declaration wrappers. Extract from
+-- the declaration itself and let template.position place the comment above export.
 return function(node_info, nodes_to_match)
-    local found_node = default_locator(node_info, nodes_to_match)
-
-    if found_node and vim.tbl_contains({ "class_declaration" }, found_node:type()) then
-        local parent = found_node:parent()
-        if parent and parent:type() == "export_statement" then
-            return parent
-        end
+    local current = node_info.current
+    if current and current:type() == "export_statement" then
+        node_info.current = current:field("declaration")[1] or current
     end
 
-    if found_node and vim.tbl_contains({ "property_identifier" }, found_node:type()) then
-        local parent = found_node:parent()
-        if parent and parent:type() == "method_definition" then
-            return parent
+    local node = default_locator(node_info, nodes_to_match)
+    if node and node:type() == "property_identifier" then
+        local parent = node:parent()
+        -- Only a member declaration is a property target. A name in obj.method()
+        -- or obj.method = ... belongs to the enclosing statement.
+        if parent and parent:type() ~= "field_definition" and parent:type() ~= "public_field_definition" then
+            node_info.current = parent
+            return default_locator(node_info, nodes_to_match)
         end
     end
-
-    return found_node
+    return node
 end

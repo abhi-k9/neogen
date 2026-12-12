@@ -68,8 +68,15 @@ local function get_parent_node(filetype, node_type, language)
             annotation_types[name] = annotation
         end
     end
-    local target = get_node(candidates)
-    return target, target and annotation_types[target:type()]
+    -- A declaration can support several commands, e.g. a variable may hold a
+    -- function. Let the locator disambiguate it for an unqualified :Neogen.
+    local target, preferred = get_node(candidates)
+    if target then
+        if preferred and vim.tbl_contains(language.parent[preferred] or {}, target:type()) then
+            return target, preferred
+        end
+        return target, annotation_types[target:type()]
+    end
 end
 
 --- Generates the prefix according to `template` options.
@@ -232,13 +239,10 @@ return setmetatable({}, {
             return
         end
 
-        annotation_convention = annotation_convention or {}
-        if annotation_convention[filetype] and not template[annotation_convention[filetype]] then
+        local convention = (annotation_convention or {})[filetype] or template.annotation_convention
+        if type(template[convention]) ~= "table" then
             notify(
-                ("Annotation convention %s not supported for language %s"):format(
-                    annotation_convention[filetype],
-                    filetype
-                ),
+                ("Annotation convention %s not supported for language %s"):format(convention, filetype),
                 vim.log.levels.WARN
             )
             return
@@ -252,7 +256,7 @@ return setmetatable({}, {
         end
 
         local parent_node, node_type = get_parent_node(filetype, node_type, language)
-        if not parent_node then
+        if not parent_node or not language.data[node_type] then
             return
         end
 
@@ -262,7 +266,10 @@ return setmetatable({}, {
         end
 
         local row, template_content, default_text =
-            generate_content(parent_node, data, template, node_type, annotation_convention[filetype])
+            generate_content(parent_node, data, template, node_type, convention)
+        if #template_content == 0 then
+            return
+        end
 
         local content = {}
         local marks_pos = {}

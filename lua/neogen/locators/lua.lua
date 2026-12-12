@@ -4,9 +4,8 @@ return function(node_info, nodes_to_match)
     -- An injected comment tree has its own source root. Re-read its start
     -- in the host tree before searching for the enclosing Lua declaration.
     if node_info.current and node_info.current:type() == "source" then
-        local start_row, _, _, _ = vim.treesitter.get_node_range(node_info.current)
-        vim.api.nvim_win_set_cursor(0, { start_row + 1, 0 })
-        node_info.current = vim.treesitter.get_node()
+        local row, col = node_info.current:start()
+        node_info.current = vim.treesitter.get_node({ pos = { row, col }, ignore_injections = true })
     end
 
     local found_node = default_locator(node_info, nodes_to_match)
@@ -18,9 +17,15 @@ return function(node_info, nodes_to_match)
     if found_node and found_node:type() == "assignment_statement" then
         local parent = found_node:parent()
         if parent and parent:type() == "variable_declaration" then
-            return parent
+            found_node = parent
         end
     end
 
+    if found_node and found_node:type() == "variable_declaration" then
+        local assignment = found_node:named_child(0)
+        local values = assignment and assignment:named_child(1)
+        local value = values and values:named_child(0)
+        return found_node, value and value:type() == "function_definition" and "func" or "type"
+    end
     return found_node
 end
