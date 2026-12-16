@@ -13,6 +13,16 @@ on:
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
+    inputs:
+      neovim:
+        description: macOS Neovim version
+        type: choice
+        options: [v0.13.0, v0.12.0]
+        default: v0.13.0
+      arm:
+        description: Use the Apple silicon pool instead of Intel
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,21 +30,27 @@ permissions:
 # A newer revision of the same PR supersedes its previous test run.
 concurrency:
   group: test-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        # Keep macOS coverage off the PR path while hosted runners are scarce.
+        # A scheduled arm64 job expired before it acquired a runner. Keep
+        # both releases on Intel weekly and allow one targeted manual retry.
         os: >-
-          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-              && '["macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
-        neovim: [v0.12.0, v0.13.0]
+          ${{ fromJSON(inputs.arm && '["macos-latest"]'
+              || (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+              && '["macos-26-intel"]' || '["ubuntu-latest", "windows-latest"]') }}
+        neovim: >-
+          ${{ fromJSON(inputs.neovim == 'v0.12.0' && '["v0.12.0"]'
+              || inputs.neovim == 'v0.13.0' && '["v0.13.0"]' || '["v0.12.0", "v0.13.0"]') }}
     runs-on: ${{ matrix.os }}
     name: "OS: ${{ matrix.os }} - Neovim: ${{ matrix.neovim }}"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
@@ -45,7 +61,7 @@ jobs:
           if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
 
       - name: Setup Neovim
-        uses: rhysd/action-setup-vim@v1
+        uses: rhysd/action-setup-vim@6bdd3f21930f4d3603cae241f2addd0df566dad8 # v1
         with:
           neovim: true
           version: ${{ matrix.neovim }}
@@ -53,7 +69,7 @@ jobs:
       # Native parsers depend on the platform, Neovim ABI and pinned grammars.
       - name: Cache Tree-sitter parsers
         id: parsers
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.os == 'Windows' && '~/AppData/Local/nvim-data/neogen/test-parsers' || '~/.local/share/nvim/neogen/test-parsers' }}
           key: parsers-${{ runner.os }}-${{ runner.arch }}-${{ matrix.neovim }}-${{ hashFiles('tests/install_parsers.lua', '.github/workflows/test.yml') }}
@@ -68,5 +84,13 @@ jobs:
         if: steps.parsers.outputs.cache-hit != 'true'
         run: nvim -l tests/install_parsers.lua
 
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: nvim-lua/plenary.nvim
+          ref: 50012918b2fc8357b87cff2a7f7f0446e47da174 # v0.1.4
+          path: .ci/plenary.nvim
+          persist-credentials: false
       - name: Run tests
+        env:
+          PLENARY_DIRECTORY: ${{ github.workspace }}/.ci/plenary.nvim
         run: make test
