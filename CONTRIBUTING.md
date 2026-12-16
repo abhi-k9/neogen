@@ -43,7 +43,17 @@ nvim --headless --noplugin -u tests/minimal_init.lua -c "lua require('plenary.bu
 
 Run `make test` for the full suite. When introducing a spec for a new parser, pin its grammar in [the parser installer](tests/install_parsers.lua) and rerun the setup command.
 
-The test workflow runs the suite on Linux and Windows for pull requests and pushes to `main` that change code, tests, or the test build. CI reuses compiled parsers across runs. macOS runs weekly and can also be started from **Actions → test → Run workflow**.
+### Hosted verification
+
+[Tests](.github/workflows/test.yml) run on Linux and Windows for changes to code, tests or the test build in PRs and pushes to `main`. Weekly macOS runs use Intel runners for both Neovim versions. Each job can finish independently. The parser cache includes OS, architecture, Neovim, the grammar installer and the workflow that selects the compiler tool. A miss rebuilds the parsers and checks that Neovim can load them.
+
+If a macOS run ends without a runner or steps, inspect its annotations for a capacity warning. Use **Actions → test → Run workflow** to run just the affected version. Select Apple silicon to try the other runner pool. For example, to check 0.13.0 on Intel from the fork checkout, run
+
+```sh
+gh workflow run test.yml --repo abhi-k9/neogen --ref main -f neovim=v0.13.0 -f arm=false
+```
+
+An assigned job with a failed compile or test step needs its logs examined. A job timeout limits execution after assignment. It cannot guarantee a runner. Use `actionlint` from the checkout root to validate workflow edits.
 
 ## Update Neovim help
 
@@ -52,11 +62,15 @@ MiniDoc builds `doc/neogen.txt` from annotated Lua comments in the three modules
 To preview help changes locally, make mini.nvim available on the documentation init's runtime path. These commands reproduce the CI layout from the repository root.
 
 ```sh
-git clone --depth 1 https://github.com/nvim-mini/mini.nvim.git mini.nvim
+git init mini.nvim
+git -C mini.nvim fetch --depth 1 https://github.com/nvim-mini/mini.nvim.git 40384662369322a4f7dfa9323f91e8b0b17b33f0
+git -C mini.nvim checkout --detach FETCH_HEAD
 make documentation
 git diff -- doc/neogen.txt
 ```
 
 The nested `mini.nvim` checkout is a build dependency. Stage the changed help sources and generated help file by name.
 
-To refresh the source tree diagram in the README, select **Actions → Create diagram → Run workflow** on `main`.
+The [help check](.github/workflows/docgen.yml) compares the generated file on PRs and pushes that touch its inputs. Keep the MiniDoc commit above in sync with that workflow. CI never commits changes or pushes tags. The local `make tag` target publishes a tag and is outside routine verification.
+
+For a diagram preview, select **Actions → Create diagram → Run workflow** on `main`. Download the `neogen-diagram` artifact within seven days and review `neogen-preview.svg` before proposing a replacement for `diagram.svg`.
