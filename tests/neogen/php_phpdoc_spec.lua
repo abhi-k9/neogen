@@ -1,6 +1,21 @@
 local specs = require("tests.utils.specs")
 
 describe("PHPDoc", function()
+    it("ignores closure returns and bare exits while retaining conditional values", function()
+        local source = [[<?php
+function |cursor|run($x) {
+    $callback = function () { return 42; };
+    if ($x) { return; }
+}]]
+        assert.is_nil(specs.make_docstring(source, "php"):find("@return "))
+        local result = specs.make_docstring([[<?php
+function |cursor|run($x) {
+    if ($x) { return 1; } else { return 2; }
+}]], "php")
+        local _, count = result:gsub("@return ", "")
+        assert.equal(1, count)
+    end)
+
     it("keeps PHP variable names between native snippet placeholders", function()
         -- A literal PHP dollar sign and an LSP tabstop both start with "$".
         local source = [[<?php

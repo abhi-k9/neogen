@@ -5,6 +5,22 @@ local function make_javadoc(source, type)
 end
 
 describe("java: javadoc", function()
+    it("counts conditional returns once and excludes bare exits and nested methods", function()
+        local method = make_javadoc([[class Foo {
+    int |cursor|choose(int n) { if (n > 0) return 1; else return 2; }
+}]], "func")
+        local _, count = method:gsub("@return ", "")
+        assert.equal(1, count)
+        local outer = make_javadoc([[class Foo {
+    void |cursor|run() {
+        class Local { int get() { return 1; } }
+        Supplier<Integer> f = () -> { return 2; };
+        return;
+    }
+}]], "func")
+        assert.is_nil(outer:find("@return "))
+    end)
+
     it("shares parameter and exception rules but omits constructor returns", function()
         local method = make_javadoc("class Foo {\n    |cursor|int get(int n) throws Error { return n; }\n}", "func")
         local constructor = make_javadoc("class Foo {\n    |cursor|Foo(int n) throws Error { return; }\n}", "func")
