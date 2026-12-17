@@ -67,6 +67,16 @@ vim.keymap.set("n", "<leader>nf", function() neogen.generate() end)
 vim.keymap.set("n", "<leader>nc", function() neogen.generate({ type = "class" }) end)
 ```
 
+### Lua declarations
+
+Put the cursor on a function name, signature or body. Neogen adds one `@return` when the function returns a value on any path, including inside a loop or conditional. A bare `return` exits without values. `return nil` returns one value. Nested functions and callbacks own their own parameters and returns.
+
+```lua
+local x, y = function(aa) return aa end, function(bb) return bb end
+```
+
+Select `x` or the first function for `aa`, and `y` or the second for `bb`. The comment goes above the assignment. Split the assignment into separate declarations if both need their own comments. Shared punctuation, unbound callbacks and functions with an attached documentation block are left alone. In those cases `generate({ return_snippet = true })` returns `nil`.
+
 ### Snippet support
 
 Set `snippet_engine` in `setup()` to expand annotations with Neovim's built-in snippets (`"nvim"`), LuaSnip (`"luasnip"`), Snippy (`"snippy"`), vim-vsnip (`"vsnip"`), or mini.snippets (`"mini"`). Use the engine's mappings to move between placeholders.

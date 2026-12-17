@@ -49,30 +49,18 @@ return {
                                     },
                                 },
                             },
-                            {
-                                node_type = "compound_statement",
-                                retrieve = "first",
-                                subtree = {
-                                    {
-                                        retrieve = "first",
-                                        node_type = "return_statement",
-                                        recursive = true,
-                                        extract = true,
-                                        as = i.Return,
-                                    },
-                                },
-                            },
                         }
                         local nodes = nodes_utils:matching_nodes_from(node, tree)
-                        local res = extractors:extract_from_matched(nodes)
-
-                        -- "Return" tag MUST NOT occur more than once in a PHPDoc
-                        if res[i.Return] and #res[i.Return] > 1 then
-                            res[i.Return] = { res[i.Return][1] }
+                        local statement = nodes_utils:first_value_return(node, "php", {
+                            function_definition = true,
+                            method_declaration = true,
+                            anonymous_function = true,
+                            arrow_function = true,
+                        })
+                        if statement then
+                            nodes[i.Return] = { statement }
                         end
-
-
-                        return res
+                        return extractors:extract_from_matched(nodes)
                     end,
                 },
             },

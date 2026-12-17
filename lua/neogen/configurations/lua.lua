@@ -1,14 +1,12 @@
 local extractors = require("neogen.utilities.extractors")
 local i = require("neogen.types.template").item
 local nodes_utils = require("neogen.utilities.nodes")
+local locate = require("neogen.locators.default")
 local template = require("neogen.template")
 
-local function_extractor = function(node, type)
-    if not vim.tbl_contains({ "local", "function" }, type) then
-        error("Incorrect call for function_extractor")
-    end
-
-    local tree = {
+-- The locator has already selected one function. Read only its own signature.
+local function extract_function(node)
+    local nodes = nodes_utils:matching_nodes_from(node, {
         {
             retrieve = "first",
             node_type = "parameters",
@@ -17,31 +15,28 @@ local function_extractor = function(node, type)
                 { retrieve = "all", node_type = "vararg_expression", extract = true, as = i.Vararg },
             },
         },
-        {
-            retrieve = "first",
-            node_type = "block",
-            subtree = {
-                { retrieve = "first", node_type = "return_statement", extract = true, as = i.Return },
-            },
-        },
-    }
-
-    -- An assignment wraps its anonymous function in a function_definition.
-    -- Apply the same parameter and return rules inside that node.
-    if type == "local" then
-        tree = {
-            {
-                retrieve = "first",
-                recursive = true,
-                node_type = "function_definition",
-                subtree = tree,
-            },
-        }
+    })
+    local statement = nodes_utils:first_value_return(node, "lua", {
+        function_declaration = true,
+        function_definition = true,
+    })
+    if statement then
+        nodes[i.Return] = { statement }
     end
+    return extractors:extract_from_matched(nodes)
+end
 
-    local nodes = nodes_utils:matching_nodes_from(node, tree)
-    local res = extractors:extract_from_matched(nodes)
-    return res
+-- Extract from the selected expression, but place the comment above its
+-- enclosing assignment or table field, even if the signature starts later.
+local function position(node)
+    if node:type() ~= "function_definition" then
+        return
+    end
+    local binding = locate({ current = node }, { "assignment_statement", "field" })
+    if binding then
+        local parent = binding:parent()
+        return (parent:type() == "variable_declaration" and parent or binding):start()
+    end
 end
 
 local extract_from_var = function(node)
@@ -71,7 +66,13 @@ end
 return {
     -- Search for these nodes
     parent = {
-        func = { "function_declaration", "assignment_statement", "variable_declaration", "field" },
+        func = {
+            "function_declaration",
+            "function_definition",
+            "assignment_statement",
+            "variable_declaration",
+            "field",
+        },
         class = { "local_variable_declaration", "variable_declaration" },
         type = { "local_variable_declaration", "variable_declaration" },
         file = { "chunk" },
@@ -79,22 +80,8 @@ return {
 
     data = {
         func = {
-            -- When the function is inside one of those
-            ["variable_declaration|assignment_statement|field"] = {
-                ["0"] = {
-                    extract = function(node)
-                        return function_extractor(node, "local")
-                    end,
-                },
-            },
-            -- When the function is in the root tree
-            ["function_declaration"] = {
-                ["0"] = {
-                    extract = function(node)
-                        return function_extractor(node, "function")
-                    end,
-                },
-            },
+            function_declaration = { ["0"] = { extract = extract_function } },
+            function_definition = { ["0"] = { extract = extract_function } },
         },
         class = {
             ["local_variable_declaration|variable_declaration"] = {
@@ -144,8 +131,10 @@ return {
         },
     },
 
-    -- Custom lua locator that escapes from comments
     locator = require("neogen.locators.lua"),
 
-    template = template:config({ use_default_comment = true }):add_default_annotation("emmylua"):add_annotation("ldoc"),
+    template = template
+        :config({ use_default_comment = true, position = position })
+        :add_default_annotation("emmylua")
+        :add_annotation("ldoc"),
 }

@@ -29,6 +29,10 @@ data = {
 
 For rules that traverse children, the [node utilities](../lua/neogen/utilities/nodes.lua) match nodes and the [extractors](../lua/neogen/utilities/extractors.lua) convert matches into text. See the [Java configuration](../lua/neogen/configurations/java.lua) for a complete example. The [Python configuration](../lua/neogen/configurations/python.lua) uses a Tree-sitter query to collect returns, yields, and raises in one pass, then checks which scope owns each match.
 
+The [Lua configuration](../lua/neogen/configurations/lua.lua) separates selection from placement. Its locator picks a single `function_definition` by matching the cursor to a name or value. Its position callback places the comment above the enclosing assignment or table field. Recursively matching all definitions under an assignment would combine unrelated signatures.
+
+When a template needs one return row, use `first_value_return` in [the node helpers](../lua/neogen/utilities/nodes.lua) for grammars with a `body` field and `return_statement` nodes. Pass the language's nested function node types as scope boundaries. Lua, Java and PHP use this helper to skip bare exits and values returned in other scopes.
+
 ## Rendering a template
 
 A template entry such as `{ "function_name", "Function %s: $1" }` renders one line per extracted name. The generator substitutes the name at `%s` and creates a jump position at `$1`. Neogen resolves jump markers before substituting extracted values. For example, `{ "index", "# Argument $%d: $1" }` renders a literal `$1` for index 1 and creates one editable description after it. Use `$1|any` to supply the word `any` when `input_after_comment` is disabled.

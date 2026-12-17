@@ -30,33 +30,22 @@ local function_tree = {
         retrieve = "first",
         node_type = "block|constructor_body",
         subtree = {
-            { retrieve = "first", node_type = "return_statement", extract = true },
-            { retrieve = "all",   recursive = true,               node_type = "throw_statement", extract = true },
-            {
-                retrieve = "first",
-                node_type = "try_statement",
-                subtree = {
-                    {
-                        retrieve = "first",
-                        node_type = "block",
-                        subtree = {
-                            {
-                                retrieve = "first",
-                                node_type = "return_statement",
-                                extract = true,
-                            },
-                        },
-                    },
-                },
-            },
+            { retrieve = "all", recursive = true, node_type = "throw_statement", extract = true },
         },
     },
 }
 
 local function extract_function(node)
     local nodes = nodes_utils:matching_nodes_from(node, function_tree)
-    if node:type() == "constructor_declaration" then
-        nodes[i.Return] = nil
+    if node:type() == "method_declaration" then
+        local statement = nodes_utils:first_value_return(node, "java", {
+            lambda_expression = true,
+            method_declaration = true,
+            constructor_declaration = true,
+        })
+        if statement then
+            nodes[i.Return] = { statement }
+        end
     end
     return extractors:extract_from_matched(nodes)
 end

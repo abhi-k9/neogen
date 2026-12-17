@@ -1,4 +1,31 @@
 return {
+    --- Find one value-bearing return owned by this declaration. Query only
+    --- return operands so bare exits do not count. A callback or local method
+    --- between the operand and the declaration owns its own returns.
+    ---@param declaration TSNode
+    ---@param lang string Parser language
+    ---@param scopes table<string, boolean> Nested function node types
+    ---@return TSNode?
+    first_value_return = function(_, declaration, lang, scopes)
+        local body = declaration:field("body")[1]
+        if not body then
+            return
+        end
+        local query = vim.treesitter.query.parse(lang, "(return_statement (_) @value)")
+        for _, value in query:iter_captures(body, 0) do
+            if not value:extra() then
+                local statement = value:parent()
+                local owner = statement:parent()
+                while owner and owner ~= body and not scopes[owner:type()] do
+                    owner = owner:parent()
+                end
+                if owner == body then
+                    return statement
+                end
+            end
+        end
+    end,
+
     --- Get a list of child nodes that match the provided node name
     --- @param _ any
     --- @param parent TSNode the parent's node
