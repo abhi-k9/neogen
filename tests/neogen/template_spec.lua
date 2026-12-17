@@ -58,4 +58,25 @@ describe("template rendering", function()
         neogen.generate()
         assert.same({ "function foo(value) end" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
     end)
+
+    it("assigns each missing field its own placeholder even after a description", function()
+        configure(
+            {
+                { { "parameters", "type" }, "$1 %s: %s", { required = "records", after_each = "%s $1" } },
+            },
+            { snippet_engine = "nvim", placeholders_text = { type = "T", parameter = "name", description = "doc" } },
+            function()
+                return { records = { {}, { parameters = { "é" } } } }
+            end
+        )
+        local lines = neogen.generate({ return_snippet = true })
+        assert.same({
+            "${1:doc} ${2:name}: ${3:T}",
+            "${4:name} ${5:doc}",
+            "${6:doc} é: ${7:T}",
+            "é ${8:doc}",
+        }, lines)
+        neogen.generate()
+        assert.same({ "doc name: T", "name doc", "doc é: T", "é doc" }, vim.api.nvim_buf_get_lines(0, 0, 4, false))
+    end)
 end)

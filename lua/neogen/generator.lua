@@ -6,7 +6,9 @@ local mark = require("neogen.mark")
 local nodes = require("neogen.utilities.nodes")
 local default_locator = require("neogen.locators.default")
 local snippet = require("neogen.snippet")
-local JUMP_MARKER = "\0"
+-- A pair of NULs delimits a jump. A missing record field carries its key
+-- between them so it keeps its own placeholder wherever %s renders it.
+local JUMP_MARKER = "\0\0"
 local ANY_TYPE = "any"
 
 -- Templates identify the extracted item. Users configure placeholder text by role.
@@ -158,16 +160,20 @@ local function generate_content(parent, data, template, required_type, conventio
         if line ~= "" then
             line = prefix .. line
         end
+        if not line:find("\0", 1, true) then
+            lines[#lines + 1] = line
+            return
+        end
         local removed = 0
-        lines[#lines + 1] = line:gsub("()%z", function(offset)
+        lines[#lines + 1] = line:gsub("()%z(.-)%z", function(offset, field)
             table.insert(marks, {
                 row = row + #lines,
                 col = offset - 1 - removed,
-                text = todo_text(role),
+                text = todo_text(field ~= "" and field or role),
             })
             -- The first marker uses the item's role. The rest describe the item.
             role = nil
-            removed = removed + 1
+            removed = removed + #field + 2
             return ""
         end)
     end
@@ -181,16 +187,14 @@ local function generate_content(parent, data, template, required_type, conventio
             if type(key) == "table" then
                 -- Multi-field rows use the first value of each named field.
                 local args = {}
-                local missing
                 for _, field in ipairs(key) do
                     local value = item[field] and item[field][1]
                     if value == nil then
-                        missing = missing or field
-                        value = jumps and JUMP_MARKER or ""
+                        value = jumps and ("\0" .. field .. "\0") or ""
                     end
                     table.insert(args, value)
                 end
-                append(format:format(unpack(args)), missing)
+                append(format:format(unpack(args)))
                 if after then
                     append(after:format(unpack(args)))
                 end
