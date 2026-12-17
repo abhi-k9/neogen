@@ -1,4 +1,5 @@
 local nodes_utils = require("neogen.utilities.nodes")
+local locate = require("neogen.locators.default")
 local extractors = require("neogen.utilities.extractors")
 local template = require("neogen.template")
 local i = require("neogen.types.template").item
@@ -122,6 +123,13 @@ end
 return {
     -- Search for these nodes
     parent = parent,
+    locator = function(info, names)
+        local node = locate(info, names)
+        local previous = node and nodes_utils:preceding_sibling(node)
+        if not previous or previous:type() ~= "string_literal" then
+            return node
+        end
+    end,
 
     -- Traverse down these nodes and extract the information as necessary
     data = {

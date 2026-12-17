@@ -1,8 +1,52 @@
 local template = require("neogen.template")
+local locate = require("neogen.locators.default")
 local i = require("neogen.types.template").item
 
 local function text(node)
     return (vim.treesitter.get_node_text(node, 0):gsub("%s*\n%s*", " "))
+end
+
+local function has_docstring(body)
+    local statement = body:named_child(0)
+    while statement and statement:extra() do
+        statement = statement:next_named_sibling()
+    end
+    if not statement or statement:type() ~= "expression_statement" then
+        return false
+    end
+    local value = statement:named_child(0)
+    while value and value:type() == "parenthesized_expression" do
+        value = value:named_child(0)
+    end
+    if not value or (value:type() ~= "string" and value:type() ~= "concatenated_string") then
+        return false
+    end
+    -- Bytes and interpolated strings are expressions, not docstrings.
+    local strings = value:type() == "string" and { value } or value:named_children()
+    for _, part in ipairs(strings) do
+        local prefix = part:named_child(0)
+        if prefix and text(prefix):find("[bBfFtT]") then
+            return false
+        end
+    end
+    return true
+end
+
+local function locator(info, names)
+    local node = locate(info, names)
+    if not node then
+        return
+    end
+    local body = node:type() == "module" and node or node:field("body")[1]
+    if body then
+        -- Inserting whole lines above an inline suite would split the header
+        -- or put an indented string outside the declaration.
+        local previous = body:prev_sibling()
+        if (previous and previous:start() == body:start()) or has_docstring(body) then
+            return
+        end
+    end
+    return node
 end
 
 local function append(result, key, value)
@@ -230,6 +274,7 @@ local function extract_class(node)
 end
 
 return {
+    locator = locator,
     parent = {
         func = { "function_definition" },
         class = { "class_definition" },

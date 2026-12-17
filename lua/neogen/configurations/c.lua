@@ -146,20 +146,14 @@ local c_config = {
             return nil
         end
 
-        if not node_info.current then
+        -- Documentation belongs above the entire template declaration.
+        local parent = result:parent()
+        if parent and parent:type() == "template_declaration" then
+            result = parent
+        end
+        if not nodes_utils:has_doc_comment(result, true) then
             return result
         end
-
-        -- if the function happens to be a function template we want to place
-        -- the annotation before the template statement and extract the
-        -- template parameters names as well
-        if not node_info.current:parent() then
-            return result
-        end
-        if node_info.current:parent():type() == "template_declaration" then
-            return result:parent()
-        end
-        return result
     end,
 
     template = template:add_default_annotation("doxygen"),

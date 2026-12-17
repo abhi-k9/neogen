@@ -1,5 +1,6 @@
 local i = require("neogen.types.template").item
 local locate = require("neogen.locators.typescript")
+local nodes = require("neogen.utilities.nodes")
 local template = require("neogen.template")
 
 local function is_function_expression(node)
@@ -41,7 +42,7 @@ local function assigned_function(declaration)
     end
 end
 
-local function locator(info, names)
+local function select_declaration(info, names)
     local current = info.current
     local node = locate(info, names)
     while node do
@@ -196,11 +197,25 @@ local function extract_assignment(node)
     return fn and extract_function(fn) or {}
 end
 
-local function position(node, kind)
+local function annotation_target(node)
     local parent = node:parent()
-    local property_name = kind == "property" and node:type() == "property_identifier"
-    if parent and (parent:type() == "export_statement" or property_name) then
-        return parent:start()
+    if parent and (parent:type() == "export_statement" or node:type() == "property_identifier") then
+        return parent
+    end
+    return node
+end
+
+local function locator(info, names)
+    local node, kind = select_declaration(info, names)
+    if node and not nodes:has_doc_comment(annotation_target(node)) then
+        return node, kind
+    end
+end
+
+local function position(node)
+    local target = annotation_target(node)
+    if target ~= node then
+        return target:start()
     end
 end
 
