@@ -36,6 +36,10 @@ supported node. Use a specific type to select an enclosing declaration.
 For example, inside a Python method, `:Neogen func` documents the method
 and `:Neogen class` documents its class.
 
+Neogen skips existing Python docstrings, adjacent Julia docstrings,
+documented Lua functions and attached JSDoc, TSDoc and Doxygen comments.
+Move an inline Python body onto its own line before generating a docstring.
+
 Use command completion after `:Neogen ` to see the types for this buffer.
 Depending on the filetype, these can include `func`, `class`, `type`, `file`,
 `property` and `declaration`. See the full list of languages and conventions at
@@ -92,6 +96,8 @@ Pass overrides to `require("neogen").setup()`. The defaults are shown below.
 # Language settings~
 
 Use a filetype key under `languages` to change its default convention.
+Each call to `setup()` starts with fresh language settings and ends any
+active Neogen jump session. Set `enabled = false` to remove Neogen's command.
 >
  require("neogen").setup({
      languages = {
@@ -324,8 +330,9 @@ list with `required`. The following row pairs each name with its type.
      after_each = "    $1",
  } }
 <
-Each missing field becomes a jump target. See the bundled conventions in
-`lua/neogen/templates/` for more examples.
+Each missing field gets its own placeholder from `placeholders_text`.
+For example, a missing `item.Type` uses `type` even when a description
+precedes it. See `lua/neogen/templates/` for the bundled conventions.
 
 ------------------------------------------------------------------------------
 # neogen.AnnotationLine~

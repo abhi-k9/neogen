@@ -49,6 +49,10 @@ end
 --- For example, inside a Python method, `:Neogen func` documents the method
 --- and `:Neogen class` documents its class.
 ---
+--- Neogen skips existing Python docstrings, adjacent Julia docstrings,
+--- documented Lua functions and attached JSDoc, TSDoc and Doxygen comments.
+--- Move an inline Python body onto its own line before generating a docstring.
+---
 --- Use command completion after `:Neogen ` to see the types for this buffer.
 --- Depending on the filetype, these can include `func`, `class`, `type`, `file`,
 --- `property` and `declaration`. See the full list of languages and conventions at
@@ -69,6 +73,8 @@ end
 ---@text # Language settings~
 ---
 --- Use a filetype key under `languages` to change its default convention.
+--- Each call to `setup()` starts with fresh language settings and ends any
+--- active Neogen jump session. Set `enabled = false` to remove Neogen's command.
 --- >
 ---  require("neogen").setup({
 ---      languages = {

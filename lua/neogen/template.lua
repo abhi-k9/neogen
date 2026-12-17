@@ -129,8 +129,9 @@ end
 ---      after_each = "    $1",
 ---  } }
 --- <
---- Each missing field becomes a jump target. See the bundled conventions in
---- `lua/neogen/templates/` for more examples.
+--- Each missing field gets its own placeholder from `placeholders_text`.
+--- For example, a missing `item.Type` uses `type` even when a description
+--- precedes it. See `lua/neogen/templates/` for the bundled conventions.
 ---@tag neogen-annotation
 ---@toc_entry How to create/customize an annotation
 
