@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths: &test_inputs
       - 'lua/**'
+      - 'stylua.toml'
       - 'tests/**'
       - 'Makefile'
       - '.github/workflows/test.yml'
@@ -53,6 +54,16 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+
+      - name: Check Lua sources with StyLua 2.7.0
+        if: runner.os == 'Linux' && matrix.neovim == 'v0.12.0'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o stylua.zip https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip
+          echo '0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849  stylua.zip' | sha256sum --check
+          unzip -q stylua.zip stylua
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/stylua" --check lua
 
       # action-setup-vim extracts the Windows release with the unzip executable.
       - name: Ensure unzip is available on Windows
