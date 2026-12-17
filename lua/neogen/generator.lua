@@ -38,15 +38,19 @@ end
 
 -- Resolve both the declaration and the annotation type that selects its extraction rules.
 local function get_parent_node(filetype, node_type, language)
-    local parser_name = vim.treesitter.language.get_lang(filetype)
-    local parser, err = vim.treesitter.get_parser(0, parser_name)
+    local parser, err = vim.treesitter.get_parser(0, vim.treesitter.language.get_lang(filetype))
     if not parser then
         notify(err, vim.log.levels.WARN)
         return
     end
-    local tstree = parser:parse()[1]
-    local tree = tstree:root()
-    local current_node = vim.treesitter.get_node({ ignore_injections = false })
+    local trees = parser:parse()
+    if not trees or not trees[1] then
+        notify("No syntax tree available for " .. filetype, vim.log.levels.WARN)
+        return
+    end
+    local tree = trees[1]:root()
+    local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+    local current_node = parser:named_node_for_range({ row - 1, col, row - 1, col }, { ignore_injections = false })
     local locator = language.locator or default_locator
 
     -- Locators receive both the node under the cursor and the host tree root.
@@ -228,7 +232,7 @@ return setmetatable({}, {
         end
         local conf = config.get()
         local language = conf.languages[filetype]
-        if not language then
+        if type(language) ~= "table" or type(language.parent) ~= "table" or type(language.data) ~= "table" then
             notify("Language " .. filetype .. " not supported.", vim.log.levels.WARN)
             return
         end
@@ -256,17 +260,17 @@ return setmetatable({}, {
             end
         end
 
-        local parent_node, node_type = get_parent_node(filetype, node_type, language)
-        if not parent_node or not language.data[node_type] then
+        local parent_node, selected_type = get_parent_node(filetype, node_type, language)
+        if not parent_node or not language.data[selected_type] then
             return
         end
 
-        local data = granulator(parent_node, language.data[node_type])
+        local data = granulator(parent_node, language.data[selected_type])
         if not data then
             return
         end
 
-        local row, content, marks_pos = generate_content(parent_node, data, template, node_type, convention)
+        local row, content, marks_pos = generate_content(parent_node, data, template, selected_type, convention)
         if #content == 0 then
             return
         end

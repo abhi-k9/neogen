@@ -17,6 +17,7 @@ local config = require("neogen.config")
 local helpers = require("neogen.utilities.helpers")
 local mark = require("neogen.mark")
 local notify = helpers.notify
+local command_body = [[lua require("neogen").generate({ type = <q-args>})]]
 
 -- Module definition ==========================================================
 
@@ -28,9 +29,18 @@ local notify = helpers.notify
 ---@toc_entry The setup function
 neogen.setup = function(opts)
     assert(vim.fn.has("nvim-0.12") == 1, "Neogen requires Neovim 0.12 or later")
+    local was_enabled = conf and conf.enabled
     conf = config.setup(neogen.configuration, opts)
+    if mark.started then
+        mark:stop()
+    end
     if conf.enabled then
         neogen.generate_command()
+    elseif was_enabled then
+        local command = vim.api.nvim_get_commands({}).Neogen
+        if command and command.definition == command_body then
+            vim.api.nvim_del_user_command("Neogen")
+        end
     end
 end
 
@@ -145,12 +155,10 @@ neogen.match_commands = helpers.match_commands
 ---@return neogen.TemplateConfig?
 ---@private
 neogen.get_template = function(filetype)
-    local template
-    local ft_conf = filetype and conf.languages[filetype] or conf.languages[vim.bo.filetype]
-    if ft_conf and ft_conf.template then
-        template = ft_conf.template
+    local language = conf and conf.languages[filetype or vim.bo.filetype]
+    if language then
+        return language.template
     end
-    return template
 end
 
 -- Required for use with completion engine =====================================
@@ -179,9 +187,12 @@ end
 --- Generates the `:Neogen` command, which calls `neogen.generate()`
 ---@private
 function neogen.generate_command()
-    vim.cmd([[
-        command! -nargs=? -complete=customlist,v:lua.require'neogen'.match_commands -range -bar Neogen lua require("neogen").generate({ type = <q-args>})
-    ]])
+    vim.api.nvim_create_user_command("Neogen", command_body, {
+        nargs = "?",
+        complete = "customlist,v:lua.require'neogen'.match_commands",
+        range = true,
+        bar = true,
+    })
 end
 
 --- Run the tests and follow a Lua annotation through the source code.
