@@ -8,6 +8,50 @@ end
 
 describe("julia: julia", function()
     describe("func", function()
+        it("keeps calls in defaults and comments out of the parameter list", function()
+            local result = make_julia([[function |cursor|foo(a=bar(x), # optional
+    b::T=convert(y)) where T
+end]])
+            assert.matches("    foo(a=bar(x), b::T=convert(y))\n", result, 1, true)
+            assert.matches("- `a`: [TODO:parameter]", result, 1, true)
+            assert.matches("- `b::T`: [TODO:description]", result, 1, true)
+            assert.is_nil(result:find("`x`"))
+            assert.is_nil(result:find("`y`"))
+        end)
+
+        it("handles a generic with no methods, operators and callable objects", function()
+            for _, signature in ipairs({ "foo", "+(x, y)", "(f::Functor)(x)" }) do
+                local result = make_julia("function |cursor|" .. signature .. " end")
+                assert.matches("    " .. signature .. "\n", result, 1, true)
+            end
+        end)
+
+        it("keeps nested returns out of custom templates", function()
+            require("neogen").setup({
+                languages = {
+                    julia = {
+                        template = {
+                            annotation_convention = "compact",
+                            compact = { { "signature", "%s" }, { "return_statement", "%s" } },
+                        },
+                    },
+                },
+            })
+            local source = [[function |cursor|outer()
+    function inner(x)
+        return x
+    end
+    helper(y) = (return y)
+    map(xs) do v
+        return v
+    end
+    return 1
+end]]
+            local result = specs.make_docstring(source, "julia")
+            require("neogen").setup({ snippet_engine = "nvim" })
+            assert.matches("^outer%(%)\nreturn 1\nfunction outer", result)
+        end)
+
         it("works with an empty function", function()
             local source = [[
 function foo() |cursor|end

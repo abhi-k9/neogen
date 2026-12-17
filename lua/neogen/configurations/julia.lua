@@ -28,6 +28,97 @@ local function process_typed_parameters(nodes, results)
     return results
 end
 
+local function text(node)
+    return (vim.treesitter.get_node_text(node, 0):gsub("%s*\n%s*", " "))
+end
+
+local function unwrap_signature(node)
+    while node and (node:type() == "where_expression" or node:type() == "typed_expression") do
+        node = node:named_child(0)
+    end
+    return node
+end
+
+local function owns_return(body, statement)
+    local owner = statement:parent()
+    while owner and owner ~= body do
+        local kind = owner:type()
+        if kind == "function_definition" or kind == "arrow_function_expression" or kind == "do_clause" then
+            return false
+        end
+        -- A short method definition such as f(x) = ... also starts a new scope.
+        local lhs = kind == "assignment" and unwrap_signature(owner:named_child(0))
+        if lhs and lhs:type() == "call_expression" then
+            return false
+        end
+        owner = owner:parent()
+    end
+    return owner == body
+end
+
+local function extract_function(node)
+    -- Only the outer call in the signature owns parameters. A default value
+    -- may contain any number of calls with argument lists of their own.
+    local signature = nodes_utils:matching_child_nodes(node, "signature")[1]
+    local call = signature and unwrap_signature(signature:named_child(0))
+    if not call then
+        return {}
+    end
+    if call:type() ~= "call_expression" then
+        -- A generic function can be declared without any methods.
+        return { signature = { text(call) } }
+    end
+    local name = call:named_child(0)
+    local args = nodes_utils:matching_child_nodes(call, "argument_list")[1]
+    if not name or not args then
+        return {}
+    end
+
+    local params, names, splats, typed = {}, {}, {}, {}
+    for _, arg in ipairs(args:named_children()) do
+        if not arg:extra() and not arg:missing() then
+            table.insert(params, text(arg))
+            if arg:type() == "assignment" or arg:type() == "named_argument" then
+                arg = arg:named_child(0)
+            end
+            if arg and arg:type() == "identifier" then
+                table.insert(names, text(arg))
+            elseif arg and arg:type() == "typed_expression" then
+                table.insert(typed, arg)
+            elseif arg and arg:type() == "splat_expression" then
+                local value = arg:named_child(0)
+                if value and value:type() == "identifier" then
+                    table.insert(splats, text(value))
+                end
+            end
+        end
+    end
+    vim.list_extend(names, splats)
+    local result = { signature = { text(name) .. "(" .. table.concat(params, ", ") .. ")" } }
+    if #names > 0 then
+        result[i.Parameter] = names
+    end
+    if #typed > 0 then
+        process_typed_parameters({ typed_expression = typed }, result)
+    end
+    if #names > 0 or #typed > 0 then
+        result[i.HasParameter] = { true }
+    end
+
+    local body = nodes_utils:matching_child_nodes(node, "block")[1]
+    if body then
+        local query = vim.treesitter.query.parse("julia", "(return_statement) @return")
+        for _, statement in query:iter_captures(body, 0) do
+            if owns_return(body, statement) then
+                result[i.Return] = result[i.Return] or {}
+                table.insert(result[i.Return], text(statement))
+            end
+        end
+        result[i.HasReturn] = result[i.Return] and { true }
+    end
+    return result
+end
+
 return {
     -- Search for these nodes
     parent = parent,
@@ -94,130 +185,7 @@ return {
                 },
             },
         },
-        func = {
-
-            ["function_definition"] = {
-
-                ["0"] = {
-                    extract = function(node)
-                        local results = {}
-
-                        local tree = {
-                            {
-                                retrieve = "first",
-                                node_type = "signature",
-                                recursive = true,
-                                subtree = {
-                                    {
-                                        retrieve = "first",
-                                        node_type = "call_expression",
-                                        recursive = true,
-                                        subtree = {
-                                            -- Get the name of the function
-                                            {
-                                                position = 1,
-                                                node_type = "identifier",
-                                                extract = true,
-                                                as = "f_name",
-                                            },
-                                            -- ... this considers cases like 'Base.add(...)'
-                                            {
-                                                position = 1,
-                                                node_type = "field_expression",
-                                                extract = true,
-                                                as = "f_name",
-                                            },
-                                        },
-                                    },
-                                    {
-                                        retrieve = "first",
-                                        node_type = "argument_list",
-                                        recursive = true,
-                                        subtree = {
-                                            {
-                                                retrieve = "all",
-                                                as = "param_list",
-                                                extract = true,
-                                            },
-                                        },
-                                    },
-                                },
-                            },
-                            {
-                                retrieve = "first",
-                                node_type = "argument_list",
-                                recursive = true,
-                                subtree = {
-                                    -- Parameters without type definition
-                                    {
-                                        retrieve = "all",
-                                        node_type = "identifier",
-                                        extract = true,
-                                    },
-                                    -- Typed parameters
-                                    {
-                                        retrieve = "all",
-                                        node_type = "typed_expression",
-                                        extract = true,
-                                    },
-                                    -- Match the left operand only. A default value can itself be an identifier.
-                                    {
-                                        retrieve = "all",
-                                        node_type = "assignment|named_argument",
-                                        subtree = { { position = 1, extract = true, as = "optional_parameter" } },
-                                    },
-                                    -- Splat parameters
-                                    {
-                                        retrieve = "all",
-                                        node_type = "splat_expression",
-                                        subtree = { { retrieve = "all", node_type = "identifier", extract = true } },
-                                    },
-                                },
-                            },
-                            {
-                                retrieve = "first",
-                                node_type = "block",
-                                subtree = {
-                                    {
-                                        retrieve = "all",
-                                        node_type = "return_statement",
-                                        recursive = true,
-                                        extract = true,
-                                    },
-                                },
-                            },
-                        }
-                        local nodes = nodes_utils:matching_nodes_from(node, tree)
-
-                        for _, parameter in ipairs(nodes.optional_parameter or {}) do
-                            local kind = parameter:type()
-                            nodes[kind] = nodes[kind] or {}
-                            table.insert(nodes[kind], parameter)
-                        end
-
-                        -- Add table with {params, types}
-                        results = process_typed_parameters(nodes, results)
-
-                        local res = extractors:extract_from_matched(nodes)
-                        -- Make the signature
-                        local signature
-                        if res.param_list then
-                            signature = res.f_name[1] .. "(" .. table.concat(res.param_list, ", ") .. ")"
-                        else
-                            signature = res.f_name[1] .. "()"
-                        end
-
-                        results[i.HasParameter] = (res.typed_expression or res.identifier) and { true }
-                        results.signature = { signature }
-                        results[i.Parameter] = res.identifier
-                        results[i.Return] = res.return_statement
-                        results[i.HasReturn] = res.return_statement and { true }
-
-                        return results
-                    end,
-                },
-            },
-        },
+        func = { function_definition = { ["0"] = { extract = extract_function } } },
     },
 
     template = template:add_default_annotation("julia"),
