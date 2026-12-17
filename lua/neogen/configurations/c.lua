@@ -4,114 +4,94 @@ local default_locator = require("neogen.locators.default")
 local template = require("neogen.template")
 local i = require("neogen.types.template").item
 
-local c_params = {
-    retrieve = "first",
-    node_type = "parameter_list",
-    subtree = {
-        {
-            retrieve = "all",
-            node_type = "parameter_declaration|variadic_parameter_declaration|optional_parameter_declaration",
-            subtree = {
-                { retrieve = "first", recursive = true, node_type = "identifier", extract = true },
-            },
-        },
-    },
-}
-local c_function_extractor = function(node)
-    local tree = {
-        {
-            retrieve = "first",
-            node_type = "template_parameter_list",
-            subtree = {
-                {
-                    retrieve = "first",
-                    node_type = "type_parameter_declaration|variadic_type_parameter_declaration",
-                    subtree = {
-                        { retrieve = "all", node_type = "type_identifier", extract = true },
-                    },
-                },
-            },
-        },
-        {
-            retrieve = "first",
-            node_type = "function_declarator",
-            subtree = {
-                c_params,
-            },
-        },
-        {
-            retrieve = "first",
-            recursive = true,
-            node_type = "function_declarator",
-            extract = true,
-        },
-        {
-            retrieve = "first",
-            node_type = "compound_statement",
-            subtree = {
-                { retrieve = "first", node_type = "return_statement", extract = true },
-            },
-        },
-        {
-            retrieve = "first",
-            node_type = "type_identifier",
-            extract = true,
-        },
-        {
-            retrieve = "first",
-            node_type = "primitive_type",
-            extract = true,
-        },
-        {
-            retrieve = "first",
-            node_type = "pointer_declarator",
-            extract = true,
-        },
-        c_params,
-    }
-
-    local nodes = nodes_utils:matching_nodes_from(node, tree)
-    local res = extractors:extract_from_matched(nodes)
-
-    -- Pointer and template wrappers can hide the signature from the first pass.
-    -- Re-run the same rules beside the nested declarator to fill the missing fields.
-    if nodes.function_declarator then
-        local subnodes = nodes_utils:matching_nodes_from(nodes.function_declarator[1]:parent(), tree)
-        local subres = extractors:extract_from_matched(subnodes)
-        res = vim.tbl_deep_extend("keep", res, subres)
+-- Follow the declarator itself. Searching all descendants also finds
+-- identifiers in callback signatures, type arguments and default values.
+local function inner_declarator(node)
+    local kind = node:type()
+    if kind == "parenthesized_declarator" or kind == "reference_declarator" or kind == "variadic_declarator" then
+        return node:named_child(0)
     end
+    return node:field("declarator")[1]
+end
 
-    --- Checks if we have a return statement.
-    --- If so, return { true } as we don't need to properly know the content of the node for the template
-    --- @return table?
-    local has_return_statement = function()
-        if res.primitive_type and res.primitive_type[1] == "void" then
-            return
+local function function_parameters(signature)
+    local parameters = signature:field("parameters")[1]
+    if not parameters then
+        return
+    end
+    local names = {}
+    for parameter in parameters:iter_children() do
+        local name = parameter:field("declarator")[1]
+        while name and name:type() ~= "identifier" do
+            name = inner_declarator(name)
         end
-        if res.return_statement then
-            -- function implementation
-            return res.return_statement
-        elseif res.function_declarator and (res.primitive_type or res.type_identifier) then
-            if res.type_identifier then
-                return { true }
-            elseif res.primitive_type and res.primitive_type[1] ~= "void" or res.pointer_declarator then
-                -- function prototype
-                return { true }
+        if name and not name:missing() then
+            table.insert(names, vim.treesitter.get_node_text(name, 0))
+        end
+    end
+    if #names > 0 then
+        return names
+    end
+end
+
+local function c_function_extractor(node)
+    local result = {}
+    if node:type() == "template_declaration" then
+        local parameters = node:field("parameters")[1]
+        if parameters then
+            local types = {}
+            for param in parameters:iter_children() do
+                if
+                    param:type() == "type_parameter_declaration"
+                    or param:type() == "variadic_type_parameter_declaration"
+                then
+                    local name = nodes_utils:matching_child_nodes(param, "type_identifier")[1]
+                    if name then
+                        table.insert(types, vim.treesitter.get_node_text(name, 0))
+                    end
+                end
+            end
+            if #types > 0 then
+                result[i.Tparam] = types
             end
         end
-        -- not found
-        return nil
+        node = nodes_utils:matching_child_nodes(node, "function_definition|declaration|field_declaration")[1]
+        if not node then
+            return result
+        end
     end
 
-    if node:type() == "template_declaration" then
-        res.tparam = res.type_identifier
+    -- The function nearest the name owns the parameters, even when its
+    -- return type is itself a pointer to a function.
+    local declarator = node:field("declarator")[1]
+    local signature
+    while declarator do
+        if declarator:type() == "function_declarator" then
+            signature = declarator
+        end
+        declarator = inner_declarator(declarator)
+    end
+    if not signature then
+        return result
+    end
+    result[i.Parameter] = function_parameters(signature)
+
+    local trailing = nodes_utils:matching_child_nodes(signature, "trailing_return_type")[1]
+    local return_type = trailing and trailing:named_child(0) or node:field("type")[1]
+    local name = return_type and vim.treesitter.get_node_text(return_type, 0)
+    if not name or (name == "void" and signature:parent():type() ~= "pointer_declarator") then
+        return result
     end
 
-    return {
-        [i.Parameter] = res.identifier,
-        [i.Tparam] = res.tparam,
-        [i.Return] = has_return_statement(),
-    }
+    -- Retain return statement text for custom templates when available.
+    local body = node:field("body")[1]
+    local statements = body and nodes_utils:matching_child_nodes(body, "return_statement")
+    if statements and #statements > 0 then
+        result[i.Return] = extractors:extract_from_matched({ statements = statements }).statements
+    elseif name ~= "auto" then
+        result[i.Return] = { true }
+    end
+    return result
 end
 
 local c_config = {
@@ -166,20 +146,14 @@ local c_config = {
             return nil
         end
 
-        if not node_info.current then
+        -- Documentation belongs above the entire template declaration.
+        local parent = result:parent()
+        if parent and parent:type() == "template_declaration" then
+            result = parent
+        end
+        if not nodes_utils:has_doc_comment(result, true) then
             return result
         end
-
-        -- if the function happens to be a function template we want to place
-        -- the annotation before the template statement and extract the
-        -- template parameters names as well
-        if not node_info.current:parent() then
-            return result
-        end
-        if node_info.current:parent():type() == "template_declaration" then
-            return result:parent()
-        end
-        return result
     end,
 
     template = template:add_default_annotation("doxygen"),

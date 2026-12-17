@@ -61,6 +61,8 @@ use {
 
 Place the cursor inside a declaration and run `:Neogen`. It annotates the nearest supported syntax node. To select a particular enclosing declaration, use `:Neogen func`, `:Neogen class`, or `:Neogen type`. Use `:Neogen file` for a file header. The [language table](#supported-languages) lists the available types for each filetype.
 
+Neogen leaves attached documentation in place for Lua functions, Python modules, classes and functions, Julia definitions, and declarations with JSDoc, TSDoc or Doxygen comments. A blank line separates a preceding comment from the declaration. For a one-line Python class or function, move the body onto an indented line before generating a docstring.
+
 ```lua
 local neogen = require("neogen")
 vim.keymap.set("n", "<leader>nf", function() neogen.generate() end)
@@ -195,7 +197,7 @@ Use the filetype name as the key in `languages`. The first convention in each ro
 | typescriptreact | [TSDoc](https://tsdoc.org) (`"tsdoc"`) <br> [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property`, `declaration` |
 | vue | [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property` |
 
-In JavaScript and TypeScript, `:Neogen` recognizes functions assigned to variables, including arrow functions. Use `:Neogen property` on a field or `:Neogen declaration` on a TypeScript interface, type alias, or enum. To select JSDoc for one TypeScript function, run this command.
+In JavaScript and TypeScript, `:Neogen` recognizes functions assigned to variables, including arrow functions. In a declaration with multiple bindings, put the cursor on the name or function you want to document. A callback passed to a call is left alone. Use `:Neogen property` on a field or `:Neogen declaration` on a TypeScript interface, type alias, or enum. To select JSDoc for one TypeScript function, run this command.
 
 ```vim
 :lua require("neogen").generate({ type = "func", annotation_convention = { typescript = "jsdoc" } })

@@ -43,6 +43,10 @@ nvim --headless --noplugin -u tests/minimal_init.lua -c "lua require('plenary.bu
 
 Run `make test` for the full suite. When introducing a spec for a new parser, pin its grammar in [the parser installer](tests/install_parsers.lua) and rerun the setup command.
 
+### Formatting
+
+Run `stylua --check lua` from the checkout root with StyLua 2.7.0. The Linux job verifies the release checksum and checks the plugin sources against [stylua.toml](stylua.toml) once per test matrix. The check excludes test fixtures, which often keep examples and expected output side by side.
+
 ### Hosted verification
 
 [Tests](.github/workflows/test.yml) run on Linux and Windows for changes to code, tests or the test build in PRs and pushes to `main`. Weekly macOS runs use Intel runners for both Neovim versions. Each job can finish independently. The parser cache includes OS, architecture, Neovim, the grammar installer and the workflow that selects the compiler tool. A miss rebuilds the parsers and checks that Neovim can load them.

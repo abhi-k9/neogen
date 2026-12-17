@@ -1,6 +1,7 @@
 -- Run with nvim -l from the checkout root. Neovim supplies the Lua parser and
 -- matching queries. The other language specs only need the compiled grammars.
 local grammars = {
+    { name = "cpp", tag = "v0.23.4" },
     { name = "java", tag = "v0.23.5" },
     { name = "javascript", tag = "v0.25.0" },
     { name = "julia", tag = "v0.25.0" },

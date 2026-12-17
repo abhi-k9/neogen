@@ -6,7 +6,9 @@ local mark = require("neogen.mark")
 local nodes = require("neogen.utilities.nodes")
 local default_locator = require("neogen.locators.default")
 local snippet = require("neogen.snippet")
-local JUMP_MARKER = "\0"
+-- A pair of NULs delimits a jump. A missing record field carries its key
+-- between them so it keeps its own placeholder wherever %s renders it.
+local JUMP_MARKER = "\0\0"
 local ANY_TYPE = "any"
 
 -- Templates identify the extracted item. Users configure placeholder text by role.
@@ -38,15 +40,19 @@ end
 
 -- Resolve both the declaration and the annotation type that selects its extraction rules.
 local function get_parent_node(filetype, node_type, language)
-    local parser_name = vim.treesitter.language.get_lang(filetype)
-    local parser, err = vim.treesitter.get_parser(0, parser_name)
+    local parser, err = vim.treesitter.get_parser(0, vim.treesitter.language.get_lang(filetype))
     if not parser then
         notify(err, vim.log.levels.WARN)
         return
     end
-    local tstree = parser:parse()[1]
-    local tree = tstree:root()
-    local current_node = vim.treesitter.get_node({ ignore_injections = false })
+    local trees = parser:parse()
+    if not trees or not trees[1] then
+        notify("No syntax tree available for " .. filetype, vim.log.levels.WARN)
+        return
+    end
+    local tree = trees[1]:root()
+    local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+    local current_node = parser:named_node_for_range({ row - 1, col, row - 1, col }, { ignore_injections = false })
     local locator = language.locator or default_locator
 
     -- Locators receive both the node under the cursor and the host tree root.
@@ -154,16 +160,20 @@ local function generate_content(parent, data, template, required_type, conventio
         if line ~= "" then
             line = prefix .. line
         end
+        if not line:find("\0", 1, true) then
+            lines[#lines + 1] = line
+            return
+        end
         local removed = 0
-        lines[#lines + 1] = line:gsub("()%z", function(offset)
+        lines[#lines + 1] = line:gsub("()%z(.-)%z", function(offset, field)
             table.insert(marks, {
                 row = row + #lines,
                 col = offset - 1 - removed,
-                text = todo_text(role),
+                text = todo_text(field ~= "" and field or role),
             })
             -- The first marker uses the item's role. The rest describe the item.
             role = nil
-            removed = removed + 1
+            removed = removed + #field + 2
             return ""
         end)
     end
@@ -177,16 +187,14 @@ local function generate_content(parent, data, template, required_type, conventio
             if type(key) == "table" then
                 -- Multi-field rows use the first value of each named field.
                 local args = {}
-                local missing
                 for _, field in ipairs(key) do
                     local value = item[field] and item[field][1]
                     if value == nil then
-                        missing = missing or field
-                        value = jumps and JUMP_MARKER or ""
+                        value = jumps and ("\0" .. field .. "\0") or ""
                     end
                     table.insert(args, value)
                 end
-                append(format:format(unpack(args)), missing)
+                append(format:format(unpack(args)))
                 if after then
                     append(after:format(unpack(args)))
                 end
@@ -228,7 +236,7 @@ return setmetatable({}, {
         end
         local conf = config.get()
         local language = conf.languages[filetype]
-        if not language then
+        if type(language) ~= "table" or type(language.parent) ~= "table" or type(language.data) ~= "table" then
             notify("Language " .. filetype .. " not supported.", vim.log.levels.WARN)
             return
         end
@@ -256,17 +264,17 @@ return setmetatable({}, {
             end
         end
 
-        local parent_node, node_type = get_parent_node(filetype, node_type, language)
-        if not parent_node or not language.data[node_type] then
+        local parent_node, selected_type = get_parent_node(filetype, node_type, language)
+        if not parent_node or not language.data[selected_type] then
             return
         end
 
-        local data = granulator(parent_node, language.data[node_type])
+        local data = granulator(parent_node, language.data[selected_type])
         if not data then
             return
         end
 
-        local row, content, marks_pos = generate_content(parent_node, data, template, node_type, convention)
+        local row, content, marks_pos = generate_content(parent_node, data, template, selected_type, convention)
         if #content == 0 then
             return
         end

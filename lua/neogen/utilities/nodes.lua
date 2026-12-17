@@ -1,4 +1,24 @@
 return {
+    -- A blank line separates an earlier block from this declaration.
+    preceding_sibling = function(_, declaration)
+        local previous = declaration:prev_named_sibling()
+        if previous then
+            local _, _, last_row = previous:range()
+            if last_row + 1 == declaration:start() then
+                return previous
+            end
+        end
+    end,
+
+    has_doc_comment = function(self, declaration, doxygen)
+        local previous = self:preceding_sibling(declaration)
+        if previous and previous:type() == "comment" then
+            local comment = vim.treesitter.get_node_text(previous, 0)
+            return vim.startswith(comment, "/**")
+                or (doxygen and (vim.startswith(comment, "///") or comment:match("^/[*/]!")))
+        end
+    end,
+
     --- Find one value-bearing return owned by this declaration. Query only
     --- return operands so bare exits do not count. A callback or local method
     --- between the operand and the declaration owns its own returns.

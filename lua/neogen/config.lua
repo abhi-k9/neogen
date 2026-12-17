@@ -4,24 +4,33 @@ config.get = function()
     return config._data
 end
 
+-- Each filetype owns its active rules, even when two modules share a
+-- convention or alias. Copy once on load, keeping callback identities.
+local function load_language(ft, override)
+    local ok, bundled = pcall(require, "neogen.configurations." .. ft)
+    if ok and type(bundled) == "table" then
+        if override == nil then
+            override = bundled
+        elseif type(override) == "table" then
+            override = vim.tbl_deep_extend("keep", override, bundled)
+        end
+    end
+    return vim.deepcopy(override)
+end
+
 config.setup = function(default, user)
     local data = vim.tbl_deep_extend("keep", user or {}, default)
-    -- Fill gaps in explicit filetype overrides from the bundled configuration.
+    -- Deep extension can reuse default.languages. Keep lazy loads out of it.
+    local languages = {}
     for ft, conf in pairs(data.languages) do
-        local ok, ft_config = pcall(require, "neogen.configurations." .. ft)
-        if ok then
-            data.languages[ft] = vim.tbl_deep_extend("keep", conf, ft_config)
-        end
+        languages[ft] = load_language(ft, conf)
     end
 
     -- Load other bundled languages on first access. A custom filetype can supply
     -- its entire configuration through setup() without a module on disk.
-    setmetatable(data.languages, {
+    data.languages = setmetatable(languages, {
         __index = function(langs, ft)
-            local ok, ft_config = pcall(require, "neogen.configurations." .. ft)
-            if not ok then
-                ft_config = nil
-            end
+            local ft_config = load_language(ft)
             rawset(langs, ft, ft_config)
             return ft_config
         end,
