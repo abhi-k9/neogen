@@ -2,10 +2,33 @@ local i = require("neogen.types.template").item
 local locate = require("neogen.locators.typescript")
 local template = require("neogen.template")
 
+local function is_function_expression(node)
+    return node:type() == "arrow_function" or node:type() == "function_expression"
+end
+
+local function binding(node)
+    if node:type() == "expression_statement" or node:named_child_count() == 1 then
+        return node:named_child(0)
+    end
+    -- Shared punctuation does not select one variable in a list.
+    local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+    local count, only = 0, nil
+    for child in node:iter_children() do
+        if child:type() == "variable_declarator" then
+            if vim.treesitter.is_in_node_range(child, row - 1, col) then
+                return child
+            end
+            count, only = count + 1, child
+        end
+    end
+    if count == 1 then
+        return only
+    end
+end
+
 -- Follow only the assigned value. A callback passed to a call expression
 -- belongs to the call, not to the variable receiving its result.
-local function assigned_function(node)
-    local declaration = node:named_child(0)
+local function assigned_function(declaration)
     if not declaration then
         return
     end
@@ -13,27 +36,45 @@ local function assigned_function(node)
     while value and value:type() == "parenthesized_expression" do
         value = value:named_child(0)
     end
-    if value and (value:type() == "arrow_function" or value:type() == "function_expression") then
+    if value and is_function_expression(value) then
         return value
     end
 end
 
 local function locator(info, names)
+    local current = info.current
     local node = locate(info, names)
     while node do
         local kind = node:type()
         local variable = kind == "lexical_declaration" or kind == "variable_declaration"
-        if not variable and kind ~= "expression_statement" then
+        local assignment = variable or kind == "expression_statement"
+        local declaration = assignment and binding(node)
+        local fn = declaration and assigned_function(declaration)
+        if info.annotation_type == "any" or info.annotation_type == "func" then
+            -- A callback between the cursor and the candidate owns its own
+            -- signature. Only cross the expression bound to this declaration.
+            while current and current ~= node do
+                if is_function_expression(current) and current ~= fn then
+                    return
+                end
+                current = current:parent()
+            end
+        end
+        if not assignment then
             return node, kind == "function_declaration" and "func" or nil
         end
-        if assigned_function(node) then
+        if not declaration then
+            return
+        end
+        if fn then
             return node, "func"
         end
         if variable and info.annotation_type ~= "func" then
             return node, "type"
         end
         -- A call or a local constant inside a function is not its declaration.
-        info.current = node:parent()
+        current = node:parent()
+        info.current = current
         node = locate(info, names)
     end
 end
@@ -55,7 +96,7 @@ local function add_parameter(result, parameter)
     elseif pattern:type() == "rest_pattern" then
         pattern = pattern:named_child(0)
     end
-    if not pattern or pattern:type() == "comment" then
+    if not pattern or pattern:extra() or pattern:missing() or pattern:type() == "ERROR" then
         return
     end
 
@@ -151,7 +192,7 @@ local function extract_function(node)
 end
 
 local function extract_assignment(node)
-    local fn = assigned_function(node)
+    local fn = assigned_function(binding(node))
     return fn and extract_function(fn) or {}
 end
 
