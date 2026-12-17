@@ -119,11 +119,14 @@ local function extract_function(node)
 
     -- One cached query collects all three statement kinds in source order.
     -- Only the matching nodes need a scope check or a source text lookup.
-    local query = vim.treesitter.query.parse("python", [[
+    local query = vim.treesitter.query.parse(
+        "python",
+        [[
         (return_statement (_) @value)
         (yield) @yield
         (raise_statement) @raise
-    ]])
+    ]]
+    )
     local seen = {}
     local hint_node = node:field("return_type")[1]
     local hint = hint_node and text(hint_node)
@@ -201,9 +204,12 @@ local function extract_class(node)
         end
     end
 
-    local query = vim.treesitter.query.parse("python", [[
+    local query = vim.treesitter.query.parse(
+        "python",
+        [[
         (assignment left: (attribute object: (identifier) attribute: (identifier))) @assignment
-    ]])
+    ]]
+    )
     for _, method in ipairs(methods) do
         local implicit = receiver(method)
         local block = method:field("body")[1]

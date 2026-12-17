@@ -1,28 +1,28 @@
 local i = require("neogen.types.template").item
 
 return {
-    { nil,            '""" $1 """',  { no_results = true, type = { "func" } } },
-    { nil,            '""" $1 """',  { no_results = true, type = { "class" } } },
-    { nil,            '"""' },
-    { "signature",    "    %s" },
-    { nil,            "" },
-    { nil,            "$1" },
-    { nil,            "" },
+    { nil, '""" $1 """', { no_results = true, type = { "func" } } },
+    { nil, '""" $1 """', { no_results = true, type = { "class" } } },
+    { nil, '"""' },
+    { "signature", "    %s" },
+    { nil, "" },
+    { nil, "$1" },
+    { nil, "" },
     -- Use the same typed name/type records under Arguments for functions and Fields for structs.
     { i.HasParameter, "# Arguments", { type = { "func" } } },
-    { i.HasParameter, "# Fields",    { type = { "class" } } },
+    { i.HasParameter, "# Fields", { type = { "class" } } },
     {
         i.Parameter,
         "- `%s`: $1",
         { required = "parameters", type = { "class" } },
     },
     {
-        { i.Parameter,                   i.Type },
+        { i.Parameter, i.Type },
         "- `%s::%s`: $1",
         { required = "typed_parameters", type = { "func" } },
     },
     {
-        { i.Parameter,                   i.Type },
+        { i.Parameter, i.Type },
         "- `%s::%s`: $1",
         { required = "typed_parameters", type = { "class" } },
     },
