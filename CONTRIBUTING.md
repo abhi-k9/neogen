@@ -45,7 +45,9 @@ Run `make test` for the full suite. When introducing a spec for a new parser, pi
 
 ### Formatting
 
-Run `stylua --check lua` from the checkout root with StyLua 2.7.0. The Linux job verifies the release checksum and checks the plugin sources against [stylua.toml](stylua.toml) once per test matrix. The check excludes test fixtures, which often keep examples and expected output side by side.
+Run `stylua --check lua tests` from the checkout root with StyLua 2.7.0. The Linux job verifies the release checksum and checks the plugin and tests against [stylua.toml](stylua.toml) once per test matrix.
+
+For multiline examples, use local `source` and `expected` strings as in the [EmmyLua spec](tests/neogen/lua_emmylua_spec.lua). Keep the indentation inside each string intact because the tests compare the entire generated buffer.
 
 ### Hosted verification
 
