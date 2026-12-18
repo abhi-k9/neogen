@@ -9,17 +9,18 @@ describe("JavaScript and TypeScript declarations", function()
     end)
 
     it("documents assigned functions and skips default value expressions", function()
-        local result = generate([[const |cursor|sum = function(a, b = fallback) {
+        local source = [[const |cursor|sum = function(a, b = fallback) {
     if (a) return a + b
-}]], "javascript")
-        assert.equal([[/**
+}]]
+        local expected = [[/**
  * @param {[TODO:parameter]} a - [TODO:description]
  * @param {[TODO:parameter]} b - [TODO:description]
  * @returns {[TODO:return]} - [TODO:description]
  */
 const sum = function(a, b = fallback) {
     if (a) return a + b
-}]], result)
+}]]
+        assert.equal(expected, generate(source, "javascript"))
     end)
 
     it("detects single-argument arrows and implicit returns", function()
@@ -31,10 +32,11 @@ const sum = function(a, b = fallback) {
     end)
 
     it("ignores returns in nested functions and bare exits", function()
-        local result = generate([[function |cursor|outer(x) {
+        local source = [[function |cursor|outer(x) {
     const inner = () => { return x }
     if (x) return
-}]], "javascript")
+}]]
+        local result = generate(source, "javascript")
         assert.matches("@param .- x %- ", result)
         assert.is_nil(result:find("@returns"))
     end)
@@ -45,21 +47,22 @@ const sum = function(a, b = fallback) {
             "typescript",
             { annotation_convention = { typescript = "jsdoc" } }
         )
-        assert.equal([[/**
+        local expected = [[/**
  * @param {number} x - [TODO:description]
  * @param {string | null} name - [TODO:description]
  * @param {Array<T>} rest - [TODO:description]
  * @returns {[TODO:return]} - [TODO:description]
  */
-export const run = (x: number = 0, name?: string | null, ...rest: Array<T>) => x]], result)
+export const run = (x: number = 0, name?: string | null, ...rest: Array<T>) => x]]
+        assert.equal(expected, result)
     end)
 
     it("documents methods from their name and respects typed return signatures", function()
-        local result = generate([[interface Reader {
+        local source = [[interface Reader {
     |cursor|read(input: string): number
     |cursor|reset(): void
-}]], "typescript")
-        assert.equal([[interface Reader {
+}]]
+        local expected = [[interface Reader {
     /**
      * @param input - [TODO:description]
      * @returns [TODO:return]
@@ -67,7 +70,8 @@ export const run = (x: number = 0, name?: string | null, ...rest: Array<T>) => x
     read(input: string): number
     /** [TODO:description] */
     reset(): void
-}]], result)
+}]]
+        assert.equal(expected, generate(source, "typescript"))
     end)
 
     it("defaults to a type annotation for non-function variables", function()

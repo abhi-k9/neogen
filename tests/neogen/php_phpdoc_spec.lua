@@ -8,10 +8,11 @@ function |cursor|run($x) {
     if ($x) { return; }
 }]]
         assert.is_nil(specs.make_docstring(source, "php"):find("@return "))
-        local result = specs.make_docstring([[<?php
+        local conditional = [[<?php
 function |cursor|run($x) {
     if ($x) { return 1; } else { return 2; }
-}]], "php")
+}]]
+        local result = specs.make_docstring(conditional, "php")
         local _, count = result:gsub("@return ", "")
         assert.equal(1, count)
     end)

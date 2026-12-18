@@ -44,7 +44,11 @@ describe("annotation generation", function()
     it("leaves the buffer alone when an extraction rule needs a missing child", function()
         local source = "local function greet() end"
         scratch_buffer("lua", { source })
-        local rule = { extract = function() error("missing child reached the extractor") end }
+        local rule = {
+            extract = function()
+                error("missing child reached the extractor")
+            end,
+        }
         neogen.setup({
             languages = {
                 lua = { data = { func = { function_declaration = { ["99"] = rule } } } },

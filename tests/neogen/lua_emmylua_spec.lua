@@ -1,9 +1,9 @@
 -- This minimal fixture exercises the empty-data fallback in the EmmyLua template.
 
-local specs = require('tests.utils.specs')
+local specs = require("tests.utils.specs")
 
 local function make_emmylua(source)
-    return specs.make_docstring(source, 'lua', { annotation_convention = { lua = 'emmylua' } })
+    return specs.make_docstring(source, "lua", { annotation_convention = { lua = "emmylua" } })
 end
 
 describe("lua: emmylua", function()

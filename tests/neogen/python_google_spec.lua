@@ -1,10 +1,10 @@
 -- Fixtures exercise how the Python extractor selects sections of a Google-style docstring.
 -- Multiple cursor markers in a fixture exercise generation in nested declarations.
 
-local specs = require('tests.utils.specs')
+local specs = require("tests.utils.specs")
 
 local function make_google_docstrings(source)
-    return specs.make_docstring(source, 'python', { annotation_convention = { python = 'google_docstrings' } })
+    return specs.make_docstring(source, "python", { annotation_convention = { python = "google_docstrings" } })
 end
 
 describe("python: google_docstrings", function()
@@ -397,29 +397,31 @@ describe("python: google_docstrings", function()
         end)
 
         it("keeps the stars on typed variadic arguments", function()
-            local result = make_google_docstrings([[def foo(*args: list[str], **kwargs: dict[str, str]):|cursor|
-    pass]])
-            assert.equal([[def foo(*args: list[str], **kwargs: dict[str, str]):
+            local source = [[def foo(*args: list[str], **kwargs: dict[str, str]):|cursor|
+    pass]]
+            local expected = [[def foo(*args: list[str], **kwargs: dict[str, str]):
     """[TODO:description]
 
     Args:
         *args: [TODO:description]
         **kwargs: [TODO:description]
     """
-    pass]], result)
+    pass]]
+            assert.equal(expected, make_google_docstrings(source))
         end)
 
         it("includes an Args section for untyped variadic arguments alone", function()
-            local result = make_google_docstrings([[def foo(*args, **kwargs):|cursor|
-    pass]])
-            assert.equal([[def foo(*args, **kwargs):
+            local source = [[def foo(*args, **kwargs):|cursor|
+    pass]]
+            local expected = [[def foo(*args, **kwargs):
     """[TODO:description]
 
     Args:
         *args: [TODO:args]
         **kwargs: [TODO:kwargs]
     """
-    pass]], result)
+    pass]]
+            assert.equal(expected, make_google_docstrings(source))
         end)
     end)
 
