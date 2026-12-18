@@ -63,7 +63,7 @@ jobs:
           echo '0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849  stylua.zip' | sha256sum --check
           unzip -q stylua.zip stylua
           cd "$GITHUB_WORKSPACE"
-          "$RUNNER_TEMP/stylua" --check lua
+          "$RUNNER_TEMP/stylua" --check lua tests
 
       # action-setup-vim extracts the Windows release with the unzip executable.
       - name: Ensure unzip is available on Windows

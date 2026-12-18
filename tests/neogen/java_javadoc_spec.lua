@@ -1,23 +1,25 @@
-local specs = require('tests.utils.specs')
+local specs = require("tests.utils.specs")
 
 local function make_javadoc(source, type)
-    return specs.make_docstring(source, 'java', { type = type, annotation_convention = { java = 'javadoc' } })
+    return specs.make_docstring(source, "java", { type = type, annotation_convention = { java = "javadoc" } })
 end
 
 describe("java: javadoc", function()
     it("counts conditional returns once and excludes bare exits and nested methods", function()
-        local method = make_javadoc([[class Foo {
+        local conditional = [[class Foo {
     int |cursor|choose(int n) { if (n > 0) return 1; else return 2; }
-}]], "func")
+}]]
+        local method = make_javadoc(conditional, "func")
         local _, count = method:gsub("@return ", "")
         assert.equal(1, count)
-        local outer = make_javadoc([[class Foo {
+        local nested = [[class Foo {
     void |cursor|run() {
         class Local { int get() { return 1; } }
         Supplier<Integer> f = () -> { return 2; };
         return;
     }
-}]], "func")
+}]]
+        local outer = make_javadoc(nested, "func")
         assert.is_nil(outer:find("@return "))
     end)
 

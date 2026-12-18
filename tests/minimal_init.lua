@@ -6,7 +6,14 @@ local plenary = os.getenv("PLENARY_DIRECTORY") or vim.fs.joinpath(vim.fn.stdpath
 if vim.fn.isdirectory(plenary) == 0 then
     vim.fn.mkdir(vim.fs.dirname(plenary), "p")
     local result = vim.system({
-        "git", "clone", "--depth", "1", "--branch", "v0.1.4", "https://github.com/nvim-lua/plenary.nvim", plenary,
+        "git",
+        "clone",
+        "--depth",
+        "1",
+        "--branch",
+        "v0.1.4",
+        "https://github.com/nvim-lua/plenary.nvim",
+        plenary,
     }, { text = true }):wait()
     assert(result.code == 0, result.stderr)
 end

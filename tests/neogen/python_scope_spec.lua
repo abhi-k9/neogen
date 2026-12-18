@@ -2,14 +2,14 @@ local generate = require("tests.utils.specs").make_docstring
 
 describe("Python function scope", function()
     it("only documents yields and exceptions from the selected function", function()
-        local result = generate([[def |cursor|outer():
+        local source = [[def |cursor|outer():
     def inner():
         yield 1
         raise InnerError()
     class Example:
         raise ClassError()
-    return 42]], "python")
-        assert.equal([[def outer():
+    return 42]]
+        local expected = [[def outer():
     """[TODO:description]
 
     Returns:
@@ -20,57 +20,62 @@ describe("Python function scope", function()
         raise InnerError()
     class Example:
         raise ClassError()
-    return 42]], result)
+    return 42]]
+        assert.equal(expected, generate(source, "python"))
     end)
 
     it("keeps exception names in order and skips causes and bare re-raises", function()
-        local result = generate([[def |cursor|validate():
+        local source = [[def |cursor|validate():
     if missing:
         raise errors.Missing
     if wrong:
         raise ValueError("bad") from AnotherError()
     if invalid:
         raise errors.Missing()
-    raise]], "python")
-        assert.matches("Raises:\n        errors.Missing: %[%w+:throw%]\n        ValueError: %[%w+:throw%]\n    \"\"\"", result)
+    raise]]
+        local pattern = 'Raises:\n        errors.Missing: %[%w+:throw%]\n        ValueError: %[%w+:throw%]\n    """'
+        assert.matches(pattern, generate(source, "python"))
     end)
 
     it("omits a typed method receiver and keeps the first untyped argument", function()
-        local result = generate([[class Store:
+        local source = [[class Store:
     def |cursor|save(self: Store, value):
-        pass]], "python")
+        pass]]
+        local result = generate(source, "python")
         assert.matches("value %(%[TODO:parameter%]%)", result)
         assert.is_nil(result:find("self: %[TODO:"))
     end)
 
     it("keeps all parameters when staticmethod is below another decorator", function()
-        local result = generate([[class Store:
+        local source = [[class Store:
     @decorator
     @staticmethod
     def |cursor|create(value):
-        pass]], "python")
-        assert.matches("value %(%[TODO:parameter%]%)", result)
+        pass]]
+        assert.matches("value %(%[TODO:parameter%]%)", generate(source, "python"))
     end)
 
     it("keeps the first argument of a decorated helper nested in a method", function()
-        local result = generate([[class Store:
+        local source = [[class Store:
     def method(self):
         @memoize
         def |cursor|inner(value):
-            return value]], "python")
+            return value]]
+        local result = generate(source, "python")
         assert.matches("value %(%[TODO:parameter%]%)", result)
         assert.matches("Returns:", result)
     end)
 
     it("documents direct instance attributes without picking up other objects", function()
-        local result = generate([[class |cursor|Store:
+        local source = [[class |cursor|Store:
     def update(this, other):
         this.count = 1
         other.extra = 2
         this.child.name = "test"
     @property
     def value(self):
-        self.cached = 1]], "python")
+        self.cached = 1]]
+        local result = generate(source, "python")
         assert.matches("count: %[%w+:attribute%]", result)
         assert.matches("cached: %[%w+:attribute%]", result)
         assert.is_nil(result:find("extra: "))
@@ -78,13 +83,13 @@ describe("Python function scope", function()
     end)
 
     it("pairs NumPy attribute descriptions with their class or instance type hints", function()
-        local result = generate([=[class |cursor|Point:
+        local source = [=[class |cursor|Point:
     x: float
     label = None
     def __init__(self):
         self.x = 1
-        self.tags: list[str] = []]=], "python", { annotation_convention = { python = "numpydoc" } })
-        assert.equal([=[class Point:
+        self.tags: list[str] = []]=]
+        local expected = [=[class Point:
     """[TODO:description]
 
     Attributes
@@ -101,6 +106,7 @@ describe("Python function scope", function()
     label = None
     def __init__(self):
         self.x = 1
-        self.tags: list[str] = []]=], result)
+        self.tags: list[str] = []]=]
+        assert.equal(expected, generate(source, "python", { annotation_convention = { python = "numpydoc" } }))
     end)
 end)
