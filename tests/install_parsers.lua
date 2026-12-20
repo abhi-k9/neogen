@@ -10,6 +10,7 @@ local grammars = {
     kotlin = { revision = "d6af96d2e23ef0a8ff5ab512864378cf08fba311", repo = "fwcd/tree-sitter-kotlin" },
     php = { revision = "c1e13490bd656b8869cd47e6f74997ed46750a08", subdir = "php" }, -- v0.25.2
     python = { revision = "293fdc02038ee2bf0e2e206711b69c90ac0d413f" }, -- v0.25.0
+    ruby = { revision = "ad907a69da0c8a4f7a943a7fe012712208da6dee" },
     typescript = { revision = "f975a621f4e7f532fe322e13c4f79495e0a7b2e7", subdir = "typescript" }, -- v0.23.2
 }
 

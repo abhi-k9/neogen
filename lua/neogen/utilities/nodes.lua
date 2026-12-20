@@ -32,19 +32,24 @@ return {
     --- between the operand and the declaration owns its own returns.
     ---@param declaration TSNode
     ---@param lang string Parser language
-    ---@param scopes table<string, boolean> Nested function node types
+    ---@param scopes table<string, boolean|fun(node: TSNode): boolean> Nested scope boundaries
+    ---@param statement_type? string Grammar name for the return statement
     ---@return TSNode?
-    first_value_return = function(_, declaration, lang, scopes)
+    first_value_return = function(_, declaration, lang, scopes, statement_type)
         local body = declaration:field("body")[1]
         if not body then
             return
         end
-        local query = vim.treesitter.query.parse(lang, "(return_statement (_) @value)")
+        local query = vim.treesitter.query.parse(lang, "(" .. (statement_type or "return_statement") .. " (_) @value)")
         for _, value in query:iter_captures(body, 0) do
             if not value:extra() then
                 local statement = value:parent()
                 local owner = statement:parent()
-                while owner and owner ~= body and not scopes[owner:type()] do
+                while owner and owner ~= body do
+                    local boundary = scopes[owner:type()]
+                    if boundary == true or (boundary and boundary(owner)) then
+                        break
+                    end
                     owner = owner:parent()
                 end
                 if owner == body then
@@ -58,13 +63,17 @@ return {
     --- @param _ any
     --- @param parent TSNode the parent's node
     --- @param node_type? string Node names separated by "|". Omit to select all named children.
+    --- @param first? boolean Stop after the first matching child.
     --- @return table a table of nodes that matched the name
-    matching_child_nodes = function(_, parent, node_type)
+    matching_child_nodes = function(_, parent, node_type, first)
         local results = {}
         local types = node_type and vim.split(node_type, "|", { plain = true })
         for child in parent:iter_children() do
             if (types and vim.tbl_contains(types, child:type())) or (not types and child:named()) then
                 table.insert(results, child)
+                if first then
+                    break
+                end
             end
         end
 
@@ -75,25 +84,26 @@ return {
     --- @param parent TSNode
     --- @param node_name string
     --- @param opts table
-    ---   - opts.first (bool): stop this level once a result exists. Nested calls collect all matches.
+    ---   - opts.first (bool): stop the traversal after the first match.
     --- @return table
-    recursive_find = function(self, parent, node_name, opts)
+    recursive_find = function(_, parent, node_name, opts)
         opts = opts or {}
         local results = opts.results or {}
 
-        for child in parent:iter_children() do
-            -- Descendants append to the same list so callers see matches from deeper levels.
-            if child:named() and child:type() == node_name then
-                table.insert(results, child)
+        local function visit(node)
+            for child in node:iter_children() do
+                if child:named() and child:type() == node_name then
+                    table.insert(results, child)
+                    if opts.first then
+                        return true
+                    end
+                end
+                if child:child_count() > 0 and visit(child) then
+                    return true
+                end
             end
-
-            if opts.first and #results ~= 0 then
-                break
-            end
-
-            self:recursive_find(child, node_name, { results = results })
         end
-
+        visit(parent)
         return results
     end,
 
@@ -119,7 +129,7 @@ return {
                 local first = subtree.retrieve == "first"
                 matched = self:recursive_find(parent, subtree.node_type, { first = first })
             else
-                matched = self:matching_child_nodes(parent, subtree.node_type)
+                matched = self:matching_child_nodes(parent, subtree.node_type, subtree.retrieve == "first")
                 -- Position is one-based within the filtered direct children.
                 if not subtree.retrieve then
                     assert(type(subtree.position) == "number", "please require position if retrieve is nil")
@@ -127,7 +137,7 @@ return {
                 end
             end
 
-            for _, child in pairs(matched) do
+            for _, child in ipairs(matched) do
                 if subtree.extract then
                     local name = subtree.as or subtree.node_type or "_"
                     if not result[name] then

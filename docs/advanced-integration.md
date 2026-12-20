@@ -31,7 +31,9 @@ For rules that traverse children, the [node utilities](../lua/neogen/utilities/n
 
 The [Lua configuration](../lua/neogen/configurations/lua.lua) separates selection from placement. Its locator picks a single `function_definition` by matching the cursor to a name or value. Its position callback places the comment above the enclosing assignment or table field. Recursively matching all definitions under an assignment would combine unrelated signatures.
 
-When a template needs one return row, use `first_value_return` in [the node helpers](../lua/neogen/utilities/nodes.lua) for grammars with a `body` field and `return_statement` nodes. Pass the language's nested function node types as scope boundaries. Lua, Java and PHP use this helper to skip bare exits and values returned in other scopes.
+Use `retrieve = "first"` for a single match or `"all"` for every matching child in source order. With `recursive = true`, the search visits descendants depth first. A first match ends the whole search for that rule.
+
+When a template needs one return row, use `first_value_return` in [the node helpers](../lua/neogen/utilities/nodes.lua) for declarations with a `body` field. Pass nested function node types as scope boundaries. Lua, Java and PHP use the default `return_statement` node name. [Ruby](../lua/neogen/configurations/ruby.lua) passes `"return"` and checks whether a call creates a lambda. An ordinary Ruby block can return from the surrounding method.
 
 ## Rendering a template
 
