@@ -135,10 +135,10 @@ Use the filetype name as the key in `languages`. The first convention in each ro
 | julia | [Julia](https://docs.julialang.org/en/v1/manual/documentation/#Writing-Documentation) (`"julia"`) | `func`, `class` |
 | kotlin | [KDoc](https://kotlinlang.org/docs/kotlin-doc.html) (`"kdoc"`) | `func`, `class` |
 | lua | [EmmyLua](https://emmylua.github.io/) (`"emmylua"`)<br> [LDoc](https://stevedonovan.github.io/ldoc/manual/doc.md.html) (`"ldoc"`) | `func`, `class`, `type`, `file` |
-| php | [PHPDoc](https://docs.phpdoc.org/3.0/guide/references/phpdoc/index.html) (`"phpdoc"`) | `func`, `type`, `class` |
+| php | [PHPDoc](https://docs.phpdoc.org/guide/references/phpdoc/index.html) (`"phpdoc"`) | `func`, `type`, `class` |
 | python | [Google docstrings](https://google.github.io/styleguide/pyguide.html) (`"google_docstrings"`) <br> [NumPy](https://numpydoc.readthedocs.io/en/latest/format.html) (`"numpydoc"`) <br> [reST](https://sphinx-rtd-tutorial.readthedocs.io/en/latest/docstrings.html) (`"reST"`) | `func`, `class`, `type`, `file` |
 | ruby | [YARD](https://yardoc.org/index.html) (`"yard"`) <br> [RDoc](https://github.com/ruby/rdoc) (`"rdoc"`) <br> [Tomdoc](https://github.com/mojombo/tomdoc) (`"tomdoc"`) | `func`, `type`, `class` |
-| rust | [Alternative](https://stackoverflow.com/questions/30009650/how-do-you-document-function-arguments) (`"rust_alternative"`) <br> [RustDoc](https://doc.rust-lang.org/rustdoc/what-is-rustdoc.html) (`"rustdoc"`) | `func`, `file`, `class` |
+| rust | [Alternative](https://stackoverflow.com/questions/30009650/how-to-document-rust-function-arguments) (`"rust_alternative"`) <br> [RustDoc](https://doc.rust-lang.org/rustdoc/what-is-rustdoc.html) (`"rustdoc"`) | `func`, `file`, `class` |
 | typescript | [TSDoc](https://tsdoc.org) (`"tsdoc"`) <br> [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property`, `declaration` |
 | typescriptreact | [TSDoc](https://tsdoc.org) (`"tsdoc"`) <br> [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property`, `declaration` |
 | vue | [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property` |
@@ -170,5 +170,5 @@ From the repository root, run `make test`. For the initial parser install and a 
 ## Credits
 
 This fork builds on [danymat/neogen](https://github.com/danymat/neogen).
-[Binx](https://github.com/Binx-Codes/) designed the original logo.
+Binx designed the original logo.
 You can [sponsor the original author](https://github.com/sponsors/danymat).
