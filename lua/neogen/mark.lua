@@ -1,155 +1,93 @@
----@class Mark
----@field started boolean
----@field bufnr number
----@field winid number
----@field index number
----@field last_cursor_id number Extmark that tracks the original cursor as text moves.
----@field ids number[]
----@field range_id number
-local mark = {}
-
+-- The default engine owns one jump session. Snippet adapters manage their own.
 local api = vim.api
 local ns = api.nvim_create_namespace("neogen")
+local mark = {}
 
-local function compare_pos(p1, p2)
-    return p1[1] == p2[1] and p1[2] - p2[2] or p1[1] - p2[1]
+function mark:stop()
+    if self.bufnr and api.nvim_buf_is_loaded(self.bufnr) then
+        api.nvim_buf_clear_namespace(self.bufnr, ns, 0, -1)
+    end
+    self.bufnr, self.winid, self.index = nil, nil, nil
+    self.ids, self.range_id, self.last_cursor_id = nil, nil, nil
 end
 
---- Start one jump session for the current window and buffer. Keep extmark IDs
---- so subsequent edits move both the jump targets and the saved cursor.
----@private
-mark.start = function(self)
-    if self.started then
-        mark:stop()
+-- The declaration and the jump positions move as the user edits the comment.
+-- Leaving either end of the list returns to the original cursor.
+local function move_to(self, id)
+    local pos = api.nvim_buf_get_extmark_by_id(self.bufnr, ns, id, {})
+    if not pos[1] then
+        self:stop()
+        return
+    end
+    api.nvim_win_set_cursor(self.winid, { pos[1] + 1, pos[2] })
+end
+
+---@param marks table[] Jump positions in template order, in bytes.
+---@param row number First inserted row, zero-based.
+---@param lines string[] Inserted annotation.
+function mark:start(marks, row, lines)
+    self:stop()
+    if #marks == 0 then
+        return
     end
     self.bufnr = api.nvim_get_current_buf()
     self.winid = api.nvim_get_current_win()
-    self.index = 0
-    local pos = api.nvim_win_get_cursor(self.winid)
-    local row, col = unpack(pos)
-    self.last_cursor_id = api.nvim_buf_set_extmark(self.bufnr, ns, row - 1, col, {})
+    local cursor = api.nvim_win_get_cursor(self.winid)
+    self.last_cursor_id = api.nvim_buf_set_extmark(self.bufnr, ns, cursor[1] - 1, cursor[2], {})
     self.ids = {}
-    self.range_id = nil
-    self.started = true
-end
-
-mark.valid = function(self)
-    return self.bufnr == api.nvim_get_current_buf() and self.winid == api.nvim_get_current_win()
-end
-
---- Get a mark specified with i index
----@param i number
----@private
-mark.get_mark = function(self, i)
-    local id = self.ids[i]
-    return api.nvim_buf_get_extmark_by_id(self.bufnr, ns, id, {})
-end
-
---- Add a mark with position
----@param pos table Position as line, col
----@return number the id of the inserted mark
----@private
-mark.add_mark = function(self, pos)
-    local id = api.nvim_buf_set_extmark(self.bufnr, ns, pos.row, pos.col, {})
-    table.insert(mark.ids, id)
-    return id
-end
-
-mark.get_range_mark = function(self)
-    local d = api.nvim_buf_get_extmark_by_id(self.bufnr, ns, self.range_id, { details = true })
-    local row, col, end_row, end_col = d[1], d[2], d[3].end_row, d[3].end_col
-    return row, col, end_row, end_col
-end
-
-mark.add_range_mark = function(self, range)
-    local row, col, end_row, end_col = unpack(range)
-    self.range_id = api.nvim_buf_set_extmark(self.bufnr, ns, row, col, { end_row = end_row, end_col = end_col })
-end
-
-mark.cursor_in_range = function(self, validated)
-    local ret = validated or self:valid()
-    if ret and self.range_id then
-        local pos = api.nvim_win_get_cursor(self.winid)
-        -- Window cursor rows start at one. Both ends of the range use extmark coordinates.
-        pos[1] = pos[1] - 1
-        local row, col, end_row, end_col = self:get_range_mark()
-        ret = compare_pos({ row, col }, pos) <= 0 and compare_pos({ end_row, end_col }, pos) >= 0
+    for index, pos in ipairs(marks) do
+        self.ids[index] = api.nvim_buf_set_extmark(self.bufnr, ns, pos.row, pos.col, {})
     end
-    return ret
+    -- Include typing at both edges. Undoing the entire insertion ends the session.
+    self.range_id = api.nvim_buf_set_extmark(self.bufnr, ns, row, 0, {
+        end_row = row + #lines - 1,
+        end_col = #lines[#lines],
+        right_gravity = false,
+        end_right_gravity = true,
+        invalidate = true,
+        undo_restore = false,
+    })
+    self.index = 1
+    vim.cmd("startinsert")
+    move_to(self, self.ids[1])
 end
 
---- Check the next index and range. Reaching a boundary also ends the session.
----@param reverse boolean
----@return boolean
----@private
-mark.jumpable = function(self, reverse)
-    if not self.started then
+-- Never pull the cursor back into a comment after a buffer or window change,
+-- manual movement, undo, or deletion of the range by another integration.
+function mark:jumpable()
+    if not self.bufnr then
         return false
     end
-    local validated = self:valid()
-    if not validated then
-        self:stop()
-        return validated
+    if self.bufnr == api.nvim_get_current_buf() and self.winid == api.nvim_get_current_win() then
+        local range = api.nvim_buf_get_extmark_by_id(self.bufnr, ns, self.range_id, { details = true })
+        local last = range[3]
+        if last and not last.invalid then
+            local cursor = api.nvim_win_get_cursor(self.winid)
+            local row, col = cursor[1] - 1, cursor[2]
+            if
+                (row > range[1] or row == range[1] and col >= range[2])
+                and (row < last.end_row or row == last.end_row and col <= last.end_col)
+            then
+                return true
+            end
+        end
     end
-    local ret
-    if reverse then
-        ret = self.index > 0
+    self:stop()
+    return false
+end
+
+function mark:jump(reverse)
+    if not self:jumpable() then
+        return
+    end
+    self.index = self.index + (reverse and -1 or 1)
+    local target = self.ids[self.index]
+    if target then
+        move_to(self, target)
     else
-        ret = #self.ids >= self.index
-    end
-    if ret then
-        ret = self:cursor_in_range(true)
-    end
-
-    if not ret then
-        self:jump_last_cursor(true)
+        move_to(self, self.last_cursor_id)
         self:stop()
     end
-    return ret
-end
-
---- Jump to next/previous mark if possible
----@param reverse boolean
----@private
-mark.jump = function(self, reverse)
-    if self.started then
-        self.index = reverse and self.index - 1 or self.index + 1
-    end
-    if mark:jumpable(reverse) then
-        local line, row = unpack(self:get_mark(self.index))
-        api.nvim_win_set_cursor(self.winid, { line + 1, row })
-    end
-end
-
-mark.jump_last_cursor = function(self, validated)
-    if self:cursor_in_range(validated) then
-        local winid = self.winid
-        local pos = api.nvim_buf_get_extmark_by_id(self.bufnr, ns, self.last_cursor_id, {})
-        local line, col = unpack(pos)
-        api.nvim_win_set_cursor(winid, { line + 1, col })
-    end
-end
-
---- Clear marks and stop jumping ability
----@private
-mark.stop = function(self)
-    local bufnr = self.bufnr
-    if bufnr and bufnr > 0 and api.nvim_buf_is_valid(bufnr) then
-        for _, id in ipairs(self.ids) do
-            api.nvim_buf_del_extmark(bufnr, ns, id)
-        end
-        api.nvim_buf_del_extmark(bufnr, ns, self.last_cursor_id)
-        if self.range_id then
-            api.nvim_buf_del_extmark(bufnr, ns, self.range_id)
-        end
-    end
-    self.bufnr = nil
-    self.winid = nil
-    self.index = nil
-    self.last_cursor_id = nil
-    self.started = false
-    self.ids = {}
-    self.range_id = nil
 end
 
 return mark

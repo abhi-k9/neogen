@@ -234,16 +234,20 @@ return setmetatable({}, {
             notify("No filetype detected", vim.log.levels.WARN)
             return
         end
+        if not return_snippet and not vim.bo.modifiable then
+            notify("Cannot insert an annotation in a nonmodifiable buffer", vim.log.levels.WARN)
+            return
+        end
         local conf = config.get()
-        local language = conf.languages[filetype]
-        if type(language) ~= "table" or type(language.parent) ~= "table" or type(language.data) ~= "table" then
+        local language = config.language(filetype)
+        if not language or type(language.parent) ~= "table" or type(language.data) ~= "table" then
             notify("Language " .. filetype .. " not supported.", vim.log.levels.WARN)
             return
         end
         node_type = (type(node_type) ~= "string" or node_type == "") and ANY_TYPE or node_type -- Default type
 
         local template = language.template
-        if not template or not template.annotation_convention then
+        if type(template) ~= "table" or not template.annotation_convention then
             notify("Language " .. filetype .. " does not support any annotation convention", vim.log.levels.WARN)
             return
         end
@@ -298,17 +302,6 @@ return setmetatable({}, {
 
         -- Without a snippet engine, Neogen tracks its own jump targets.
         vim.api.nvim_buf_set_lines(0, row, row, true, content)
-
-        if #marks_pos > 0 then
-            -- Start session of marks
-            mark:start()
-            for _, pos in ipairs(marks_pos) do
-                mark:add_mark(pos)
-            end
-            vim.cmd("startinsert")
-            mark:jump()
-            -- Install the range after the first jump so the original cursor can enter the annotation.
-            mark:add_range_mark({ row, 0, row + #content - 1, #content[#content] })
-        end
+        mark:start(marks_pos, row, content)
     end,
 })

@@ -1,2 +1,10 @@
 .DS_Store
 doc/tags
+/.ci/
+/mini.nvim/
+/nvim.log
+/.env
+/.env.*
+!/.env.example
+*.sw?
+*~

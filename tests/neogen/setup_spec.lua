@@ -40,6 +40,35 @@ describe("setup and language selection", function()
         assert.is_nil(neogen.get_template("neogen_unknown"))
     end)
 
+    it("completes only supported types that match the command prefix", function()
+        scratch_buffer("lua", { "" })
+        local function complete(prefix)
+            return vim.fn.getcompletion("Neogen " .. prefix, "cmdline")
+        end
+        assert.same({ "class", "file", "func", "type" }, complete(""))
+        assert.same({ "file", "func" }, complete("f"))
+        assert.same({}, complete("["))
+        neogen.setup({ languages = { lua = false } })
+        assert.same({}, complete(""))
+        assert.is_nil(neogen.get_template())
+    end)
+
+    it("allows previews but leaves a nonmodifiable buffer untouched with either engine", function()
+        local source = { "local function read(value) return value end" }
+        scratch_buffer("lua", source)
+        vim.bo.modifiable = false
+        for _, opts in ipairs({ {}, { snippet_engine = "nvim" } }) do
+            neogen.setup(opts)
+            local lines, row = neogen.generate({ return_snippet = true })
+            assert.equal(0, row)
+            assert.matches("@param value", lines[2])
+            neogen.generate()
+            assert.same(source, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+            assert.is_false(neogen.jumpable())
+            assert.is_false(vim.snippet.active())
+        end
+    end)
+
     it("stops its own jump session and removes only its own command when disabled", function()
         scratch_buffer("lua", { "function example(name) end" })
         neogen.generate()

@@ -2,9 +2,7 @@ local template = require("neogen.template")
 local locate = require("neogen.locators.default")
 local i = require("neogen.types.template").item
 
-local function text(node)
-    return (vim.treesitter.get_node_text(node, 0):gsub("%s*\n%s*", " "))
-end
+local text = require("neogen.utilities.extractors").inline_text
 
 local function has_docstring(body)
     local statement = body:named_child(0)

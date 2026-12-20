@@ -29,9 +29,7 @@ local function process_typed_parameters(nodes, results)
     return results
 end
 
-local function text(node)
-    return (vim.treesitter.get_node_text(node, 0):gsub("%s*\n%s*", " "))
-end
+local text = extractors.inline_text
 
 local function unwrap_signature(node)
     while node and (node:type() == "where_expression" or node:type() == "typed_expression") do
@@ -174,7 +172,7 @@ return {
                         local head = nodes_utils:matching_child_nodes(node, "type_head")[1]
                         local signature
                         if head then
-                            signature = vim.treesitter.get_node_text(head, 0):gsub("%s*\n%s*", " ")
+                            signature = text(head)
                         elseif res.name then
                             -- Older parsers expose the identifier and type parameters directly.
                             signature = res.name[1]

@@ -9,17 +9,13 @@
 --- See |neogen-usage| for commands and |neogen-configuration| for defaults.
 ---@tag neogen
 ---@toc_entry Neogen's purpose
--- Requires ===================================================================
 local neogen = {}
 
-local conf
 local config = require("neogen.config")
 local helpers = require("neogen.utilities.helpers")
 local mark = require("neogen.mark")
 local notify = helpers.notify
 local command_body = [[lua require("neogen").generate({ type = <q-args>})]]
-
--- Module definition ==========================================================
 
 --- Module setup
 ---
@@ -29,11 +25,9 @@ local command_body = [[lua require("neogen").generate({ type = <q-args>})]]
 ---@toc_entry The setup function
 neogen.setup = function(opts)
     assert(vim.fn.has("nvim-0.12") == 1, "Neogen requires Neovim 0.12 or later")
-    local was_enabled = conf and conf.enabled
-    conf = config.setup(neogen.configuration, opts)
-    if mark.started then
-        mark:stop()
-    end
+    local was_enabled = config.get().enabled
+    local conf = config.setup(neogen.configuration, opts)
+    mark:stop()
     if conf.enabled then
         neogen.generate_command()
     elseif was_enabled then
@@ -122,8 +116,6 @@ neogen.configuration = {
 }
 --minidoc_afterlines_end
 
--- Basic API ===================================================================
-
 --- Generate an annotation using the current buffer and cursor.
 ---
 ---@param opts? table Options for this call.
@@ -142,7 +134,7 @@ neogen.configuration = {
 --- <
 ---@toc_entry Generate annotations
 neogen.generate = function(opts)
-    if not conf or not conf.enabled then
+    if not config.get().enabled then
         notify("Neogen not enabled. Please enable it.", vim.log.levels.WARN)
         return
     end
@@ -150,8 +142,6 @@ neogen.generate = function(opts)
     opts = opts or {}
     return require("neogen.generator")(vim.bo.filetype, opts.type, opts.return_snippet, opts.annotation_convention)
 end
-
--- Expose more API  ============================================================
 
 -- Expose match_commands for `:Neogen` completion
 neogen.match_commands = helpers.match_commands
@@ -161,13 +151,11 @@ neogen.match_commands = helpers.match_commands
 ---@return neogen.TemplateConfig?
 ---@private
 neogen.get_template = function(filetype)
-    local language = conf and conf.languages[filetype or vim.bo.filetype]
+    local language = config.language(filetype or vim.bo.filetype)
     if language then
         return language.template
     end
 end
-
--- Required for use with completion engine =====================================
 
 --- Jumps to the next cursor template position
 ---@private
@@ -182,13 +170,11 @@ function neogen.jump_prev()
 end
 
 --- Checks if the cursor can jump backwards or forwards
---- @param reverse number? if `-1` or true, will try to see if can be jumped backwards
+--- The saved cursor is reachable from either end of the session.
 ---@private
-function neogen.jumpable(reverse)
-    return mark:jumpable(reverse == -1 or reverse == true)
+function neogen.jumpable()
+    return mark:jumpable()
 end
-
--- Command and autocommands ====================================================
 
 --- Generates the `:Neogen` command, which calls `neogen.generate()`
 ---@private
@@ -212,83 +198,10 @@ end
 ---@tag neogen-develop
 ---@toc_entry Contributing
 
---- We use semantic versioning ! (https://semver.org)
---- Here is the current Neogen version:
+--- See https://github.com/abhi-k9/neogen/commits/main/ for the full history.
 ---@eval return MiniDoc.afterlines_to_code(MiniDoc.current.eval_section)
----@text # Changelog~
----
---- Note: We will only document `major` and `minor` versions, not `patch` ones. (only X and Y in X.Y.z)
----
---- ## 2.20.0~
----   - Add support for `mini` snippet engine  ! (see |neogen-snippet-integration|)
---- ## 2.19.0~
----   - Add support for julia (`julia`) ! (#185)
---- ## 2.18.0~
----   - Add tests cases to tests/ for annotation generation with basic support for python (#174)
---- ## 2.17.1~
----   - Python raises now supports `raise foo.Bar()` syntax
---- ## 2.17.0~
----   - Python now supports dataclass attributes (#126)
---- ## 2.16.0~
----   - Add support for `nvim` snippet engine (default nvim snippet engine) ! (see |neogen-snippet-integration|)
---- ## 2.15.0~
----   - Google docstrings now include "Yields:", whenever possible
---- ## 2.14.0~
----   - Google docstrings now include "Raises:", whenever possible
---- ## 2.13.0~
----   - Improve google docstrings template (#124)
----   - Fix minor python retriever issues (#124)
---- ## 2.12.0~
----   - Fetch singleton methods in ruby (#121)
---- ## 2.11.0~
----   - Calling `:Neogen` will try to find the best type used to generate annotations (#116)
----     It'll recursively go up the syntax tree from the cursor position.
----     For example, if a function is defined inside class and the cursor is inside the function,
----     the annotation will be generated for the function.
---- ## 2.10.0~
----   - Add support for Throw statements in python
----     Note: only active for reST template as of right now (please open an issue request for more templates)
---- ## 2.9.0~
----   - Add support for `vsnip` snippet engine ! (see |neogen-snippet-integration|)
---- ## 2.8.0~
----   - Specify annotation convention on `generate()` method (see |neogen.generate()|)
---- ## 2.7.0~
----   - Add support for `snippy` snippet engine ! (see |neogen-snippet-integration|)
---- ## 2.6.0~
----   - Add support for placeholders in snippet insertion !
----     None: placeholders are automatically set when using a bundled snippet engine.
----     - Add `enable_placeholders` option (see |neogen-configuration|)
----     - Add `placeholders_text` option (see |neogen-configuration|)
----     - Add `placeholders_hl` option (see |neogen-configuration|)
----
----   Example placeholders:
---- >
----  --- [TODO:description]
----  ---@param param1 [TODO:parameter] [TODO:description]
----  function test(param1) end
---- <
---- ## 2.5.0~
----   - Ruby: Add support for `tomdoc` (http://tomdoc.org)
---- ## 2.4.0~
----   - Improve godoc template (#75)
---- ## 2.3.0~
----   - Added bundled support with snippet engines !
----     Check out |neogen-snippet-integration| for basic setup
---- ## 2.2.0~
----   ### Python~
----     - Add support for `*args` and `**kwargs`
----     - Fix python return annotations being inconsistent in numpydoc template
---- ## 2.1.0~
----   - Add basic support for `kotlin` (`kdoc`).
---- ## 2.0.0~
----   - We made the template API private, only for initial template configuration.
----     If you want to make a change to a template, please see:
----     |neogen-template-configuration| and |neogen-annotation|
---- ## 1.0.0~
----   - Neogen is officially out ! We support 16 languages as of right now,
----     with multiple annotation conventions.
 ---@tag neogen-changelog
----@toc_entry Changes in neogen plugin
+---@toc_entry Version and changes
 neogen.version = "2.20.0"
 --minidoc_afterlines_end
 

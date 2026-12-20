@@ -1,102 +1,65 @@
-local _template = require("neogen.template")
+local template = require("neogen.template")
+local locate = require("neogen.locators.default")
 local i = require("neogen.types.template").item
-local extractors = require("neogen.utilities.extractors")
-local nodes_utils = require("neogen.utilities.nodes")
+local nodes = require("neogen.utilities.nodes")
 
----@type neogen.Configuration
-local template = {}
+-- Only inspect the declaration's own lists. A default argument can contain
+-- lambdas and calls with identifiers that do not belong in the signature.
+local function parameter(result, node)
+    local role = i.Parameter
+    if node:type() == "class_parameter" and nodes:matching_child_nodes(node, "binding_pattern_kind")[1] then
+        role = i.ClassAttribute
+    end
+    local name = nodes:matching_child_nodes(node, "simple_identifier|type_identifier")[1]
+    if name then
+        result[role] = result[role] or {}
+        table.insert(result[role], vim.treesitter.get_node_text(name, 0))
+    end
+end
 
-template.parent = {
-    class = { "class_declaration" },
-    func = { "function_declaration" },
-}
+local function extract(node)
+    local result = {}
+    local returns
+    for child in node:iter_children() do
+        local kind = child:type()
+        if kind == "function_value_parameters" or kind == "type_parameters" or kind == "primary_constructor" then
+            for item in child:iter_children() do
+                local item_kind = item:type()
+                if item_kind == "parameter" or item_kind == "type_parameter" or item_kind == "class_parameter" then
+                    parameter(result, item)
+                end
+            end
+        elseif kind == "parameter" then
+            parameter(result, child)
+        elseif kind == ":" and node:type() == "function_declaration" then
+            local value = child:next_named_sibling()
+            local text = value and vim.treesitter.get_node_text(value, 0)
+            returns = text and text ~= "Unit" and text ~= "kotlin.Unit"
+        elseif kind == "function_body" and child:child(0) and child:child(0):type() == "=" and returns == nil then
+            -- Expression bodies can infer a result. An explicit Unit still wins.
+            returns = true
+        end
+    end
+    if returns then
+        result[i.Return] = { true }
+    end
+    return result
+end
 
--- KDoc uses @param for generic parameters on both classes and functions.
-local type_parameter = {
-    node_type = "type_parameters",
-    retrieve = "first",
-    subtree = {
-        {
-            node_type = "type_parameter",
-            retrieve = "all",
-            subtree = {
-                {
-                    node_type = "type_identifier",
-                    retrieve = "all",
-                    extract = true,
-                    as = i.Parameter,
-                },
-            },
-        },
+return {
+    parent = {
+        class = { "class_declaration" },
+        func = { "function_declaration" },
     },
-}
-
-template.data = {
-    func = {
-        ["function_declaration"] = {
-            ["0"] = {
-                extract = function(node)
-                    local tree = {
-                        {
-                            node_type = "parameter",
-                            retrieve = "all",
-                            subtree = {
-                                {
-                                    node_type = "simple_identifier",
-                                    as = i.Parameter,
-                                    retrieve = "first",
-                                    extract = true,
-                                },
-                            },
-                        },
-                        type_parameter,
-                    }
-                    local nodes = nodes_utils:matching_nodes_from(node, tree)
-                    local res = extractors:extract_from_matched(nodes)
-
-                    -- Force return type as Kotlin parser does not differenciate return types
-                    -- https://github.com/danymat/neogen/issues/78#issuecomment-1062677446
-                    res[i.Return] = { true }
-
-                    return res
-                end,
-            },
-        },
+    locator = function(info, types)
+        local node = locate(info, types)
+        if node and not nodes:has_doc_comment(node) then
+            return node
+        end
+    end,
+    data = {
+        func = { function_declaration = { ["0"] = { extract = extract } } },
+        class = { class_declaration = { ["0"] = { extract = extract } } },
     },
-    class = {
-        ["class_declaration"] = {
-            ["0"] = {
-                extract = function(node)
-                    local tree = {
-                        {
-                            node_type = "primary_constructor",
-                            retrieve = "first",
-                            subtree = {
-                                {
-                                    node_type = "class_parameter",
-                                    retrieve = "all",
-                                    subtree = {
-                                        {
-                                            node_type = "simple_identifier",
-                                            retrieve = "first",
-                                            extract = true,
-                                            as = i.ClassAttribute,
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                        type_parameter,
-                    }
-                    local nodes = nodes_utils:matching_nodes_from(node, tree)
-                    local res = extractors:extract_from_matched(nodes)
-                    return res
-                end,
-            },
-        },
-    },
+    template = template:add_default_annotation("kdoc"),
 }
-
-template.template = _template:add_default_annotation("kdoc")
-
-return template

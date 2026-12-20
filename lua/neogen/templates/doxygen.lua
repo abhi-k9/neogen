@@ -1,9 +1,9 @@
 local i = require("neogen.types.template").item
 return {
-    { nil, "/**", { no_results = true, type = { "func", "file", "class" } } },
+    { nil, "/**", { no_results = true, type = { "func", "file", "class", "type" } } },
     { nil, " * @file", { no_results = true, type = { "file" } } },
-    { nil, " * @brief $1", { no_results = true, type = { "func", "file", "class" } } },
-    { nil, " */", { no_results = true, type = { "func", "file", "class" } } },
+    { nil, " * @brief $1", { no_results = true, type = { "func", "file", "class", "type" } } },
+    { nil, " */", { no_results = true, type = { "func", "file", "class", "type" } } },
     { nil, "", { no_results = true, type = { "file" } } },
 
     -- Populated declarations get a full block. File headers use the empty-data block above.

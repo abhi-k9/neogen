@@ -3,7 +3,12 @@ return {
     preceding_sibling = function(_, declaration)
         local previous = declaration:prev_named_sibling()
         if previous then
-            local _, _, last_row = previous:range()
+            -- Some grammars include the newline in a comment. Tree-sitter
+            -- reports an exclusive end at column zero on the following row.
+            local first_row, _, last_row, last_col = previous:range()
+            if last_col == 0 and last_row > first_row then
+                last_row = last_row - 1
+            end
             if last_row + 1 == declaration:start() then
                 return previous
             end
@@ -12,7 +17,10 @@ return {
 
     has_doc_comment = function(self, declaration, doxygen)
         local previous = self:preceding_sibling(declaration)
-        if previous and previous:type() == "comment" then
+        if previous and previous:type() == "documentation_comment" then
+            return true
+        end
+        if previous and (previous:type() == "comment" or previous:type() == "multiline_comment") then
             local comment = vim.treesitter.get_node_text(previous, 0)
             return vim.startswith(comment, "/**")
                 or (doxygen and (vim.startswith(comment, "///") or comment:match("^/[*/]!")))

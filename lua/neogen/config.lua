@@ -4,6 +4,15 @@ config.get = function()
     return config._data
 end
 
+-- Completion and template lookup can run before setup or for a disabled filetype.
+function config.language(ft)
+    local languages = config.get().languages
+    local language = languages and languages[ft]
+    if type(language) == "table" then
+        return language
+    end
+end
+
 -- Each filetype owns its active rules, even when two modules share a
 -- convention or alias. Copy once on load, keeping callback identities.
 local function load_language(ft, override)

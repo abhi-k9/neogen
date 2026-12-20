@@ -80,9 +80,7 @@ local function select_declaration(info, names)
     end
 end
 
-local function text(node)
-    return (vim.treesitter.get_node_text(node, 0):gsub("%s*\n%s*", " "))
-end
+local text = require("neogen.utilities.extractors").inline_text
 
 local function type_text(annotation)
     if annotation then

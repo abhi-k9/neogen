@@ -11,7 +11,7 @@ nvim -l tests/install_parsers.lua
 make test
 ```
 
-Neovim supplies the Lua parser. The installer builds the other test grammars under `neogen/test-parsers` in Neovim's data directory. The test init loads the checkout, enables built-in snippets, and downloads Plenary v0.1.4 into Neovim's cache on first use. Set `PLENARY_DIRECTORY` to reuse an existing Plenary checkout.
+Neovim supplies the C and Lua parsers. The installer fetches exact Git revisions and builds the other test grammars under `neogen/test-parsers` in Neovim's data directory. The test init loads the checkout, enables built-in snippets, and downloads Plenary v0.1.4 into Neovim's cache on first use. Set `PLENARY_DIRECTORY` to reuse an existing Plenary checkout.
 
 To try a change, start a fresh editor from the repository root.
 
@@ -51,7 +51,7 @@ For multiline examples, use local `source` and `expected` strings as in the [Emm
 
 ### Hosted verification
 
-[Tests](.github/workflows/test.yml) run on Linux and Windows for changes to code, tests or the test build in PRs and pushes to `main`. Weekly macOS runs use Intel runners for both Neovim versions. Each job can finish independently. The parser cache includes OS, architecture, Neovim, the grammar installer and the workflow that selects the compiler tool. A miss rebuilds the parsers and checks that Neovim can load them.
+[Tests](.github/workflows/test.yml) run on Linux and Windows for changes to code, tests or the test build in PRs and pushes to `main`. Weekly macOS runs use Intel runners for both Neovim versions. Each job can finish independently. The parser cache includes OS, architecture, Neovim, the grammar installer, its checkout helper and the workflow that selects the compiler tool. A miss rebuilds the parsers and checks that Neovim can load them.
 
 If a macOS run ends without a runner or steps, inspect its annotations for a capacity warning. Use **Actions → test → Run workflow** to run just the affected version. Select Apple silicon to try the other runner pool. For example, to check 0.13.0 on Intel from the fork checkout, run
 
@@ -79,4 +79,10 @@ The nested `mini.nvim` checkout is a build dependency. Stage the changed help so
 
 The [help check](.github/workflows/docgen.yml) compares the generated file on PRs and pushes that touch its inputs. Keep the MiniDoc commit above in sync with that workflow. CI never commits changes or pushes tags. The local `make tag` target publishes a tag and is outside routine verification.
 
-For a diagram preview, select **Actions → Create diagram → Run workflow** on `main`. Download the `neogen-diagram` artifact within seven days and review `neogen-preview.svg` before proposing a replacement for `diagram.svg`.
+## Stabilization checklist
+
+- [ ] Compare the supported-language table with the actual filetype rules, defaults and completion choices.
+- [ ] Exercise preview and insertion with a real parser. Include missing fields, an existing comment and a nested declaration.
+- [ ] Check native snippet navigation and undo, then repeat with the default jump mappings after a buffer switch.
+- [ ] Run the full suite on both supported Neovim releases, check formatting, rebuild help and run `actionlint`.
+- [ ] Review `git status --short` and `git diff --check`. Keep personal examples, downloads and logs out of commits.
