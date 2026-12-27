@@ -18,6 +18,11 @@ void visit(void (*callback)(int x, int y), void (*)(int hidden), int count);]],
         end
     end)
 
+    it("keeps the return type after a C++ attribute", function()
+        local result = generate("[[nodiscard]] int |cursor|read(int key);", "cpp")
+        assert.matches("@param key .-@return ", result)
+    end)
+
     it("uses the declared C++ name instead of names inside a type or default", function()
         local result = generate("void |cursor|run(std::function<int(int arg)> cb, int = fallback);", "cpp")
         assert.matches("@param cb ", result)

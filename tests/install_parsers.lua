@@ -3,6 +3,7 @@
 local checkout = dofile("tests/checkout.lua")
 local grammars = {
     cpp = { revision = "f41e1a044c8a84ea9fa8577fdd2eab92ec96de02" }, -- v0.23.4
+    cuda = { revision = "d58080a327756e4d1d16ec329ba7cb2048f6c6cd", repo = "tree-sitter-grammars/tree-sitter-cuda" }, -- v0.21.2
     c_sharp = { revision = "3db5b2b504ca9d7d2122d7b6867427960285e30b", repo = "tree-sitter/tree-sitter-c-sharp" }, -- v0.25.0
     java = { revision = "94703d5a6bed02b98e438d7cad1136c01a60ba2c" }, -- v0.23.5
     javascript = { revision = "44c892e0be055ac465d5eeddae6d3e194424e7de" }, -- v0.25.0
