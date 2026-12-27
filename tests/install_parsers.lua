@@ -12,6 +12,11 @@ local grammars = {
     php = { revision = "c1e13490bd656b8869cd47e6f74997ed46750a08", subdir = "php" }, -- v0.25.2
     python = { revision = "293fdc02038ee2bf0e2e206711b69c90ac0d413f" }, -- v0.25.0
     ruby = { revision = "ad907a69da0c8a4f7a943a7fe012712208da6dee" },
+    tsx = {
+        revision = "f975a621f4e7f532fe322e13c4f79495e0a7b2e7",
+        repo = "tree-sitter/tree-sitter-typescript",
+        subdir = "tsx",
+    },
     typescript = { revision = "f975a621f4e7f532fe322e13c4f79495e0a7b2e7", subdir = "typescript" }, -- v0.23.2
 }
 
