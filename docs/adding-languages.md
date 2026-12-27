@@ -49,6 +49,14 @@ return {
 3. The extractor collects the identifiers inside the parameter list. For `greet(name)` it returns `{ parameters = { "name" } }`. The `as` field lets the template refer to the same key across languages.
 4. The [EmmyLua template](../lua/neogen/templates/emmylua.lua) has a row beginning with `item.Parameter` (called `i.Parameter` in the file). It substitutes `name` at `%s`. The generator adds Lua's comment prefix and creates a jump position at `$1`. If extraction returns an empty table, the template's `no_results` rows supply the fallback.
 
+## Reuse rules across parsers
+
+[CUDA](../lua/neogen/configurations/cuda.lua) returns the C++ configuration. The language loader copies the rules per filetype, so a CUDA template override stays local. The parser still comes from the buffer filetype. Check the `declarator`, `parameters` and `type` fields against the pinned CUDA grammar before changing the shared C extractor. See [the upstream CUDA proposal](https://github.com/danymat/neogen/pull/232).
+
+For [TypeScript declarations](https://github.com/danymat/neogen/issues/213), inspect only the interface body or the object directly in the alias value. Read the optional marker on the property itself. Skip methods, computed names, documented fields and index signatures. An empty result selects the existing summary template. TSX shares these rules and needs the `tsx` parser mapped to `typescriptreact`.
+
+The [C# cases](https://github.com/danymat/neogen/pull/231) use direct parameter lists and name fields. Both record forms parse as `record_declaration`. Test both XML documentation and Doxygen when adding a declaration kind.
+
 ## Add a convention or placement rule
 
 To share a convention, use its existing name with `add_default_annotation`. To define one, put the ordered rows in `lua/neogen/templates/<convention>.lua` and register that name in the filetype configuration. Chain `add_annotation` to offer an additional convention. Set `use_default_comment = true` when the template expects Neogen to supply the filetype's comment prefix.

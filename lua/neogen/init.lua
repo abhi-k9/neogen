@@ -47,6 +47,11 @@ end
 --- documented Lua functions and attached JSDoc, TSDoc and Doxygen comments.
 --- Move an inline Python body onto its own line before generating a docstring.
 ---
+--- For CUDA, install the cuda parser. Kernels use the C++ Doxygen rules.
+--- In TypeScript and TSX, use `:Neogen declaration` for type parameters and
+--- direct fields of an interface or object alias. Use `:Neogen func` on a method.
+--- For C# records and structs, use `:Neogen class` for the primary constructor.
+---
 --- Use command completion after `:Neogen ` to see the types for this buffer.
 --- Depending on the filetype, these can include `func`, `class`, `type`, `file`,
 --- `property` and `declaration`. See the full list of languages and conventions at
