@@ -11,8 +11,20 @@ local parent = {
         "delegate_declaration",
         "conversion_operator_declaration",
     },
-    class = { "class_declaration", "interface_declaration" },
-    type = { "field_declaration", "property_declaration", "event_field_declaration", "indexer_declaration" },
+    class = {
+        "class_declaration",
+        "interface_declaration",
+        "record_declaration",
+        "struct_declaration",
+        "enum_declaration",
+    },
+    type = {
+        "field_declaration",
+        "property_declaration",
+        "event_field_declaration",
+        "indexer_declaration",
+        "enum_member_declaration",
+    },
 }
 
 -- Attributes, modifiers and user-defined types make positional matches ambiguous.

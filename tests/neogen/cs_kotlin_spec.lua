@@ -42,6 +42,22 @@ describe("C# declaration fields", function()
         assert.matches("@brief", member("public int Count { get; set; }"))
     end)
 
+    it("orders generic and primary constructor parameters without copying attributes", function()
+        for _, kind in ipairs({ "class", "struct", "record", "record struct" }) do
+            local line = "public " .. kind .. " Box<T>([A] T item, int count)" .. (kind:find("record") and ";" or " {}")
+            local doc = preview("cs", { line }, 1, "xmldoc")
+            assert.matches('<typeparam name="T">.-<param name="item">.-<param name="count">', doc)
+            assert.is_nil(doc:match("<returns>"))
+            assert.matches("@tparam T .-@param item .-@param count ", preview("cs", { line }, 1))
+        end
+    end)
+
+    it("targets enum members independently of the enum", function()
+        local lines = { "enum State {", "    Ready,", "    Done", "}" }
+        assert.matches("^/// <summary>", preview("cs", lines, 1, "xmldoc"))
+        assert.matches("^    /// <summary>", preview("cs", lines, 2, "xmldoc"))
+    end)
+
     it("preserves attached XML documentation", function()
         assert.is_nil(
             preview("cs", { "class C {", "    /// <summary>Read</summary>", "    public int F() => 1;", "}" }, 3)
