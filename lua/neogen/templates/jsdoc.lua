@@ -21,6 +21,12 @@ return {
     { i.Return, " * @returns {$1} - $1", { type = { "func" } } },
     { nil, " */", { type = { "class", "func" } } },
 
+    { nil, "/**", { type = { "declaration" } } },
+    { nil, " * $1", { type = { "declaration" } } },
+    { i.Tparam, " * @template %s - $1", { type = { "declaration" } } },
+    { "jsdoc_properties", " * @property %s - $1", { type = { "declaration" } } },
+    { nil, " */", { type = { "declaration" } } },
+
     { nil, "/**", { no_results = true, type = { "property", "declaration" } } },
     { nil, " * $1", { no_results = true, type = { "property", "declaration" } } },
     { nil, " */", { no_results = true, type = { "property", "declaration" } } },

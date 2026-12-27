@@ -128,6 +128,7 @@ Use the filetype name as the key in `languages`. The first convention in each ro
 | c | [Doxygen](https://www.doxygen.nl/manual/commands.html) (`"doxygen"`) | `func`, `file`, `type` |
 | cs | [Doxygen](https://www.doxygen.nl/manual/commands.html) (`"doxygen"`) <br> [XML documentation](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/) (`"xmldoc"`) | `func`, `class`, `type` |
 | cpp | [Doxygen](https://www.doxygen.nl/manual/commands.html) (`"doxygen"`) | `func`, `class`, `type`, `file` |
+| cuda | [Doxygen](https://www.doxygen.nl/manual/commands.html) (`"doxygen"`) | `func`, `class`, `type`, `file` |
 | go | [GoDoc](https://go.dev/blog/godoc) (`"godoc"`) | `func`, `type`, `file` |
 | java | [Javadoc](https://docs.oracle.com/en/java/javase/25/docs/specs/javadoc/doc-comment-spec.html) (`"javadoc"`) | `func`, `class`, `type` |
 | javascript | [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property` |
@@ -143,15 +144,21 @@ Use the filetype name as the key in `languages`. The first convention in each ro
 | typescriptreact | [TSDoc](https://tsdoc.org) (`"tsdoc"`) <br> [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property`, `declaration` |
 | vue | [JSDoc](https://jsdoc.app) (`"jsdoc"`) | `func`, `class`, `type`, `file`, `property` |
 
+For CUDA, install the `cuda` parser. Kernels, device functions and ordinary functions use the same Doxygen rules as C++. If the parser is missing, Neogen warns and leaves the buffer alone.
+
 In JavaScript and TypeScript, `:Neogen` recognizes functions assigned to variables, including arrow functions. In a declaration with multiple bindings, put the cursor on the name or function you want to document. A callback passed to a call is left alone. Use `:Neogen property` on a field or `:Neogen declaration` on a TypeScript interface, type alias, or enum. To select JSDoc for one TypeScript function, run this command.
 
 ```vim
 :lua require("neogen").generate({ type = "func", annotation_convention = { typescript = "jsdoc" } })
 ```
 
+For TypeScript and TSX, `:Neogen declaration` lists generic parameters and undocumented, directly named fields of interfaces and object aliases. TSDoc uses a short list with `name?` for optional fields. JSDoc uses `@property [name]`. A nested object or callback gets one entry. Document methods separately with `:Neogen func`. Unions and intersections keep the summary and any generic parameters.
+
 In Python, `numpydoc` uses class and instance attribute type hints. Fields with no hint get an editable type placeholder. The Google style documents yields and exceptions from the selected function and skips nested declarations.
 
-In C#, Neogen uses the declared result type and omits returns on constructors and void methods. A readable indexer gets one return entry. In Kotlin, KDoc distinguishes constructor properties from parameters and omits returns for explicit `Unit` and block bodies without a result type. An expression body without a declared type gets an editable return entry.
+In C#, Neogen uses the declared result type and omits returns on constructors and void methods. A readable indexer gets one return entry. Use `:Neogen class` on a class, struct, record or enum and `:Neogen type` on an enum member. XML documentation lists generic parameters before primary constructor parameters.
+
+In Kotlin, KDoc distinguishes constructor properties from parameters and omits returns for explicit `Unit` and block bodies without a result type. An expression body without a declared type gets an editable return entry.
 
 ## Adding Languages
 
