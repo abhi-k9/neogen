@@ -10,6 +10,11 @@ end
 
 ## Connect a declaration to a template
 
+Keep locators and extractors read-only. A failed parser query stops
+generation before insertion. Check the query against the grammar pinned
+in [the fixture installer](../tests/install_parsers.lua) and compare
+`:InspectTree` with the fields the extractor reads.
+
 Neogen loads `lua/neogen/configurations/<filetype>.lua` when it first encounters that filetype. The following module shows the subset of the [Lua configuration](../lua/neogen/configurations/lua.lua) needed to document the parameters in this example.
 
 ```lua

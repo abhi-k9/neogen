@@ -42,6 +42,8 @@ documented Lua functions and attached JSDoc, TSDoc and Doxygen comments.
 Move an inline Python body onto its own line before generating a docstring.
 
 For CUDA, install the cuda parser. Kernels use the C++ Doxygen rules.
+If parsing or extraction fails, check :InspectTree and custom rules.
+Rebuild an incompatible parser and restart Neovim before retrying.
 In TypeScript and TSX, use `:Neogen declaration` for type parameters and
 direct fields of an interface or object alias. Use `:Neogen func` on a method.
 For C# records and structs, use `:Neogen class` for the primary constructor.

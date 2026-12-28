@@ -8,6 +8,11 @@ or docstring with editable jump positions.
 
 Use Neovim 0.12.0 or later. CI tests Neovim 0.12.0 and 0.13.0. Install the Tree-sitter parser for each language you want to annotate. Run `:InspectTree` in a source buffer to check the active parser.
 
+If Neogen reports that it cannot inspect a declaration, check the parser
+version and the node names used by custom extraction rules. Rebuild an
+incompatible parser and restart Neovim before retrying. A failed extraction
+leaves the buffer unchanged.
+
 ## Installation
 
 Choose one way to load Neogen. Both examples use Neovim's built-in snippets.

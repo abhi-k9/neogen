@@ -228,6 +228,15 @@ local function generate_content(parent, data, template, required_type, conventio
     return row, lines, marks
 end
 
+-- Locate and inspect the syntax tree before touching the buffer or snippet
+-- session. An incompatible parser can fail while parsing or compiling a query.
+local function extract(filetype, node_type, language)
+    local parent, selected = get_parent_node(filetype, node_type, language)
+    if parent and language.data[selected] then
+        return parent, selected, granulator(parent, language.data[selected])
+    end
+end
+
 return setmetatable({}, {
     __call = function(_, filetype, node_type, return_snippet, annotation_convention)
         if filetype == "" then
@@ -268,12 +277,17 @@ return setmetatable({}, {
             end
         end
 
-        local parent_node, selected_type = get_parent_node(filetype, node_type, language)
-        if not parent_node or not language.data[selected_type] then
+        local ok, parent_node, selected_type, data = pcall(extract, filetype, node_type, language)
+        if not ok then
+            notify(
+                ("Cannot inspect %s. Check the Tree-sitter parser and extraction rules. %s"):format(
+                    filetype,
+                    tostring(parent_node)
+                ),
+                vim.log.levels.WARN
+            )
             return
         end
-
-        local data = granulator(parent_node, language.data[selected_type])
         if not data then
             return
         end

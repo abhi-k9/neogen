@@ -35,6 +35,10 @@ For a wording or layout change, start in the convention's template. For missing 
 
 ## Test a change
 
+For parser changes, exercise the missing-language case in `setup_spec.lua`
+and the failed parse in `generator_spec.lua`. Restore the parser before
+checking that the next preview succeeds on the same declaration.
+
 The language specs create a scratch buffer, put the cursor at each `|cursor|` marker in the fixture, and compare the complete edited buffer to the expected text. The [EmmyLua spec](tests/neogen/lua_emmylua_spec.lua) is a short example. Run just that spec while iterating.
 
 ```sh

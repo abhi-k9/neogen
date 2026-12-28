@@ -58,6 +58,31 @@ describe("annotation generation", function()
         assert.same({ source }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
     end)
 
+    it("reports a broken parser without changing the declaration or starting a snippet", function()
+        local source = "local function greet(name) end"
+        neogen.setup({ snippet_engine = "nvim" })
+        scratch_buffer("lua", { source })
+        local get_parser, notify = vim.treesitter.get_parser, vim.notify
+        local warning
+        vim.notify = function(message)
+            warning = message
+        end
+        vim.treesitter.get_parser = function()
+            return {
+                parse = function()
+                    error("incompatible parser")
+                end,
+            }
+        end
+        local ok, err = pcall(neogen.generate)
+        vim.treesitter.get_parser, vim.notify = get_parser, notify
+        assert(ok, err)
+        assert.matches("incompatible parser", warning)
+        assert.same({ source }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+        assert.is_false(vim.snippet.active())
+        assert.is_table(neogen.generate({ return_snippet = true }))
+    end)
+
     it("creates native jump marks for a file annotation before an empty line", function()
         neogen.setup({})
         scratch_buffer("python", { "", "x = 1" })

@@ -28,6 +28,15 @@ describe("python: google_docstrings", function()
         assert.equal(expected, result:sub(1, #expected))
     end)
 
+    it("places documentation inside a multiline function with a trailing directive", function()
+        local result = make_google_docstrings([[def |cursor|compute(
+    count: int,
+):  # noqa
+    pass]])
+        assert.matches('%)%:  # noqa\n    """', result)
+        assert.matches("Args:\n        count: %[TODO:description%]", result)
+    end)
+
     describe("func", function()
         it("works with an empty function", function()
             local source = [[
